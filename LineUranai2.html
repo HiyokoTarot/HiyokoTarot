@@ -52,6 +52,7 @@
     table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 8px 0 16px; }
     th, td { border-bottom: 1px solid #f0ddd9; padding: 6px 4px; text-align: left; }
     th { background: #fff3f0; }
+    .wheelWrap { text-align: center; margin: 8px 0 4px; }
     ul.compact { margin: 6px 0 16px; padding-left: 20px; font-size: 14px; line-height: 1.8; }
     .card {
       background: white;
@@ -481,6 +482,186 @@ function meishiki(year, month, day, hourOrNull) {
     boundary: nearSetsuBoundary(month, day)
   };
 }
+// ---- Horoscope wheel (inline SVG, pure string generation) ----
+// === WHEEL START ===
+const SIGN_GLYPHS = ["♈","♉","♊","♋","♌","♍","♎","♏","♐","♑","♒","♓"];
+const PLANET_GLYPHS = { "太陽":"☉","月":"☽","水星":"☿","金星":"♀","火星":"♂",
+  "木星":"♃","土星":"♄","天王星":"♅","海王星":"♆","冥王星":"♇" };
+const SIGN_TINTS = ["#fde3d7","#e7efdc","#fdf3cf","#ddebf7"]; // fire, earth, air, water
+const ASPECT_COLORS = { "合":"#d97706", "衝":"#c0392b", "四角":"#e0653a",
+  "三合":"#2e7d6b", "六合":"#3a7ca5" };
+
+// Screen point for an ecliptic longitude. ASC sits at the left (9 o'clock);
+// increasing longitude runs counterclockwise (1st house below the horizon,
+// MC near the top), the standard chart orientation.
+function wheelPoint(lon, r, asc, cx, cy) {
+  const d = norm360(lon - asc) * RAD;
+  return [cx - r * Math.cos(d), cy + r * Math.sin(d)];
+}
+function wheelArcPath(lon1, lon2, rOuter, rInner, asc, cx, cy) {
+  const [x1, y1] = wheelPoint(lon1, rOuter, asc, cx, cy);
+  const [x2, y2] = wheelPoint(lon2, rOuter, asc, cx, cy);
+  const [x3, y3] = wheelPoint(lon2, rInner, asc, cx, cy);
+  const [x4, y4] = wheelPoint(lon1, rInner, asc, cx, cy);
+  // sweep flag 0: longitude increases counterclockwise on screen
+  return `M${x1.toFixed(1)},${y1.toFixed(1)} A${rOuter},${rOuter} 0 0 0 ${x2.toFixed(1)},${y2.toFixed(1)} ` +
+         `L${x3.toFixed(1)},${y3.toFixed(1)} A${rInner},${rInner} 0 0 1 ${x4.toFixed(1)},${y4.toFixed(1)} Z`;
+}
+// Spread planet glyph angles so close planets stay readable (min separation,
+// circular). Returns display longitudes parallel to input order.
+function deoverlapAngles(lons,minSep){
+  const order=lons.map((lon,i)=>({lon:norm360(lon),i})).sort((a,b)=>a.lon-b.lon);
+  // rotate so we start just after the largest gap (keeps clusters intact)
+  let start=0, best=-1;
+  for(let k=0;k<order.length;k++){
+    const gap=norm360(order[(k+1)%order.length].lon-order[k].lon);
+    if(gap>best){best=gap;start=(k+1)%order.length;}
+  }
+  const rotated=order.slice(start).concat(order.slice(0,start));
+  order.length=0; order.push(...rotated);
+  const disp=order.map(o=>o.lon); const orig=disp.slice();
+  for(let k=1;k<disp.length;k++){ while(disp[k]<disp[k-1])disp[k]+=360; orig[k]=disp[k]; }
+  const n=disp.length;
+  if(n>1){
+    for(let pass=0;pass<200;pass++){
+      let moved=false;
+      for(let k=1;k<n;k++){
+        if(disp[k]-disp[k-1]<minSep){disp[k]=disp[k-1]+minSep;moved=true;}
+      }
+      // wrap gap between last and first (+360)
+      const excess=disp[n-1]+minSep-(disp[0]+360);
+      if(excess>0){
+        for(let k=0;k<n;k++)disp[k]-=excess/2;
+        moved=true;
+      }
+      for(let k=n-2;k>=0;k--){
+        if(disp[k+1]-disp[k]<minSep){disp[k]=disp[k+1]-minSep;moved=true;}
+      }
+      const excess2=(disp[n-1]-360)+minSep-disp[0];
+      if(excess2>0){
+        for(let k=0;k<n;k++)disp[k]+=excess2/2;
+        moved=true;
+      }
+      if(!moved)break;
+    }
+  }
+  // recenter so glyphs stay near their true longitudes on average
+  if(n>1){
+    let shift=0;
+    for(let k=0;k<n;k++)shift+=disp[k]-orig[k];
+    shift/=n;
+    for(let k=0;k<n;k++)disp[k]-=shift;
+  }
+  const out=new Array(lons.length);
+  order.forEach((o,k)=>{out[o.i]=norm360(disp[k]);});
+  return out;
+}
+
+// opts: { asc, cusps (1-indexed), planets: [{name, lon}],
+//         aspects: [{a, b, aspect}], outerPlanets?: [{name, lon}] (synastry),
+//         outerAspects?: synastry aspects a=inner name, b=outer name }
+function wheelSvg(opts) {
+  const cx = 310, cy = 310;
+  const asc = opts.asc;
+  const syn = !!opts.outerPlanets;
+  const R_OUT = 282, R_ZOD_IN = 238;
+  const R_OUTER_PLANET = 216;              // synastry partner glyphs
+  const R_PLANET = syn ? 182 : 206;        // natal glyphs
+  const R_DEG = R_PLANET - 24;             // degree labels
+  const R_ASPECT = syn ? 142 : 162;        // aspect line endpoints
+  const P = (lon, r) => wheelPoint(lon, r, asc, cx, cy);
+  const f = n => n.toFixed(1);
+  let s = `<svg viewBox="0 0 620 620" role="img" aria-label="ホロスコープ円盤" ` +
+    `style="width:100%;max-width:560px;height:auto;display:block;margin:0 auto">`;
+  // zodiac ring with element tints
+  for (let i = 0; i < 12; i++) {
+    s += `<path d="${wheelArcPath(i * 30, i * 30 + 30, R_OUT, R_ZOD_IN, asc, cx, cy)}" ` +
+      `fill="${SIGN_TINTS[i % 4]}" stroke="#c9a49c" stroke-width="1"/>`;
+    const [gx, gy] = P(i * 30 + 15, (R_OUT + R_ZOD_IN) / 2);
+    s += `<text x="${f(gx)}" y="${f(gy)}" font-size="27" fill="#5a3a3a" ` +
+      `text-anchor="middle" dominant-baseline="central">${SIGN_GLYPHS[i]}</text>`;
+  }
+  // degree ticks every 10 degrees
+  for (let d = 0; d < 360; d += 10) {
+    const major = d % 30 === 0;
+    const [x1, y1] = P(d, R_OUT);
+    const [x2, y2] = P(d, R_OUT - (major ? 14 : 8));
+    s += `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" ` +
+      `stroke="#a97e74" stroke-width="${major ? 1.6 : 1}"/>`;
+  }
+  // inner circles
+  s += `<circle cx="${cx}" cy="${cy}" r="${R_ZOD_IN}" fill="none" stroke="#c9a49c"/>`;
+  s += `<circle cx="${cx}" cy="${cy}" r="${R_ASPECT}" fill="#fffaf8" stroke="#e3c8c2"/>`;
+  if (syn) {
+    s += `<circle cx="${cx}" cy="${cy}" r="${R_OUTER_PLANET + 20}" fill="none" stroke="#e3c8c2"/>`;
+  }
+  // house cusps + numbers
+  const ANGLE_LABELS = { 1: "ASC", 4: "IC", 7: "DSC", 10: "MC" };
+  for (let h = 1; h <= 12; h++) {
+    const cusp = opts.cusps[h];
+    const isAngle = !!ANGLE_LABELS[h];
+    const [x1, y1] = P(cusp, R_ASPECT);
+    const [x2, y2] = P(cusp, R_ZOD_IN);
+    s += `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" ` +
+      `stroke="${isAngle ? "#8a4b3a" : "#d8b8b2"}" stroke-width="${isAngle ? 2.4 : 1.2}"/>`;
+    const span = norm360(opts.cusps[h % 12 + 1] - cusp);
+    const [hx, hy] = P(cusp + span / 2, R_ASPECT + 13);
+    s += `<text x="${f(hx)}" y="${f(hy)}" font-size="14" fill="#a97e74" ` +
+      `text-anchor="middle" dominant-baseline="central">${h}</text>`;
+    if (isAngle) {
+      const [lx, ly] = P(cusp, R_OUT + 17);
+      s += `<text x="${f(lx)}" y="${f(ly)}" font-size="17" font-weight="bold" fill="#8a4b3a" ` +
+        `text-anchor="middle" dominant-baseline="central">${ANGLE_LABELS[h]}</text>`;
+    }
+  }
+  // aspect lines (under planet glyphs)
+  const lonOf = (list, name) => list.find(p => p.name === name)?.lon;
+  const drawAspects = (aspects, listA, listB) => {
+    let out = "";
+    for (const a of aspects || []) {
+      const la = lonOf(listA, a.a), lb = lonOf(listB, a.b);
+      if (la === undefined || lb === undefined) continue;
+      const [x1, y1] = P(la, R_ASPECT);
+      const [x2, y2] = P(lb, R_ASPECT);
+      out += `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" ` +
+        `stroke="${ASPECT_COLORS[a.aspect.name] || "#999"}" stroke-width="1.4" opacity="0.75"/>`;
+    }
+    return out;
+  };
+  s += drawAspects(opts.aspects, opts.planets, opts.planets);
+  if (syn) s += drawAspects(opts.outerAspects, opts.planets, opts.outerPlanets);
+  // planets: true-longitude tick + de-overlapped glyph + degree label
+  const drawPlanets = (list, rGlyph, color) => {
+    let out = "";
+    const disp = deoverlapAngles(list.map(p => p.lon), 8);
+    list.forEach((p, i) => {
+      const [tx1, ty1] = P(p.lon, R_ZOD_IN - 2);
+      const [tx2, ty2] = P(p.lon, R_ZOD_IN - 12);
+      out += `<line x1="${f(tx1)}" y1="${f(ty1)}" x2="${f(tx2)}" y2="${f(ty2)}" ` +
+        `stroke="${color}" stroke-width="1.6"/>`;
+      const [gx, gy] = P(disp[i], rGlyph);
+      if (angDiff(disp[i], p.lon) > 2.5) {
+        const [lx, ly] = P(p.lon, rGlyph + 16);
+        out += `<line x1="${f(lx)}" y1="${f(ly)}" x2="${f(gx)}" y2="${f(gy)}" ` +
+          `stroke="${color}" stroke-width="0.8" opacity="0.6"/>`;
+      }
+      out += `<text x="${f(gx)}" y="${f(gy)}" font-size="26" fill="${color}" ` +
+        `text-anchor="middle" dominant-baseline="central">${PLANET_GLYPHS[p.name] || "?"}</text>`;
+      const [dx, dy] = P(disp[i], rGlyph - 23);
+      out += `<text x="${f(dx)}" y="${f(dy)}" font-size="13" fill="${color}" ` +
+        `text-anchor="middle" dominant-baseline="central">${Math.floor(signDeg(p.lon))}°</text>`;
+    });
+    return out;
+  };
+  s += drawPlanets(opts.planets, R_PLANET, "#5a3a3a");
+  if (syn) s += drawPlanets(opts.outerPlanets, R_OUTER_PLANET, "#2e6b7d");
+  s += `</svg>`;
+  return s;
+}
+const ASPECT_LEGEND = "アスペクト線：<span style=\"color:#d97706\">合</span>・" +
+  "<span style=\"color:#c0392b\">衝</span>・<span style=\"color:#e0653a\">四角</span>／" +
+  "<span style=\"color:#2e7d6b\">三合</span>・<span style=\"color:#3a7ca5\">六合</span>（オーブ1°以内）";
+// === WHEEL END ===
 // === CALC END ===
 
 // ---- Prefectures (capital lat/lon) ----
@@ -578,7 +759,6 @@ function setupPlaceInput(suffix) {
     }
   };
   input.addEventListener("input", update);
-  input.value = "東京都";
   update();
 }
 document.getElementById("prefList").innerHTML =
@@ -777,6 +957,8 @@ function personHtml(label, p, c) {
   return `
     <h3>${label}</h3>
     <p class="note">${c.chartLabel}</p>
+    <div class="wheelWrap">${wheelSvg({ asc: c.cusps[1], cusps: c.cusps, planets: c.planetList, aspects: c.aspects })}</div>
+    <p class="note" style="text-align:center">${ASPECT_LEGEND}</p>
     <h4>天体（10天体）</h4>
     <table><tr><th>天体</th><th>サイン・度数</th><th>ハウス</th></tr>${planetRows}</table>
     <h4>ハウスと支配星</h4>
@@ -812,7 +994,10 @@ window.calcCharts = function () {
     const items = syn.length
       ? syn.map(x => `<li>依頼者の${x.a} ${x.aspect.symbol} お相手の${x.b}（${x.aspect.name}、オーブ ${x.orb.toFixed(2)}°）</li>`).join("")
       : "<li>オーブ1°以内のメジャーアスペクトはありません</li>";
-    html += `<h3>シナストリー（メジャー5種・オーブ1°以内）</h3><ul class="compact">${items}</ul>`;
+    html += `<h3>シナストリー（メジャー5種・オーブ1°以内）</h3>
+      <div class="wheelWrap">${wheelSvg({ asc: ca.cusps[1], cusps: ca.cusps, planets: ca.planetList, aspects: [], outerPlanets: cb.planetList, outerAspects: syn })}</div>
+      <p class="note" style="text-align:center">内側＝依頼者（ハウスも依頼者のもの）／外側の青い天体＝お相手。${ASPECT_LEGEND}</p>
+      <ul class="compact">${items}</ul>`;
   }
   out.innerHTML = html;
 };
