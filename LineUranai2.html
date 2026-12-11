@@ -80,6 +80,8 @@
     button.small { font-size: 14px; padding: 8px 16px; }
     .cardText { flex: 1; }
     #historyList { font-size: 14px; line-height: 1.9; padding-left: 20px; }
+    .balanceBar { display: inline-block; height: 12px; border-radius: 6px; vertical-align: middle; min-width: 0; }
+    .balanceCell { white-space: nowrap; }
     @media (max-width: 560px) {
       .card { flex-direction: column; align-items: center; gap: 12px; padding: 16px; }
       .cardText { width: 100%; }
@@ -89,22 +91,6 @@
 </head>
 <body>
   <h1>🐣さやこちょっぱや占いぷろぐらむ🐣ver2.0試作</h1>
-  <p>今日の一枚を引いてみてね</p>
-
-  <button onclick="drawCard()">カードを引く</button>
-
-<div id="result"></div>
-<div id="runeResult"></div>
-<div id="ekiResult"></div>
-<div id="kamigamiResult"></div>
-
-<div class="panel" id="historyPanel">
-  <h2>🕰 カード履歴</h2>
-  <p class="note">過去に引いた分は名前だけ残ります（この端末のブラウザ内に保存）。今引いた分は上に画像で表示されます。</p>
-  <ul id="historyList"></ul>
-  <button class="small" onclick="clearHistory()">履歴を消す</button>
-</div>
-
 <div class="panel" id="chartPanel">
   <h2>🔮 出生図・命式 計算</h2>
   <p class="note">入力した生年月日などは、このブラウザの中だけで計算されます。どこにも送信・保存されません。出生時刻は日本時間（JST）として計算します。</p>
@@ -157,6 +143,23 @@
   <p class="note">出生地に都道府県名を入れると、都道府県庁所在地の緯度経度が自動で入ります。市区町村が分かる場合は緯度・経度を直接直してください。時刻不明の場合はサンライズチャート（太陽＝ASC）で、天体の位置はその日の12:00（日本時間）の位置です。</p>
   <button onclick="calcCharts()">計算する</button>
   <div id="chartResult"></div>
+</div>
+
+
+  <p>今日の一枚を引いてみてね</p>
+
+  <button onclick="drawCard()">カードを引く</button>
+
+<div id="result"></div>
+<div id="runeResult"></div>
+<div id="ekiResult"></div>
+<div id="kamigamiResult"></div>
+
+<div class="panel" id="historyPanel">
+  <h2>🕰 カード履歴</h2>
+  <p class="note">過去に引いた分は名前だけ残ります（この端末のブラウザ内に保存）。今引いた分は上に画像で表示されます。</p>
+  <ul id="historyList"></ul>
+  <button class="small" onclick="clearHistory()">履歴を消す</button>
 </div>
 
 <script type="module">
@@ -481,6 +484,52 @@ function meishiki(year, month, day, hourOrNull) {
     setsuIdx: idx, adjYear,
     boundary: nearSetsuBoundary(month, day)
   };
+}
+// ---- Compatibility relations (information only) ----
+const STAR_ELEMENT = ["", "水","土","木","木","土","金","金","土","火"];
+// 相生 cycle: 木→火→土→金→水→木 ; 相剋: 木剋土・土剋水・水剋火・火剋金・金剋木
+const GENERATES = { "木":"火", "火":"土", "土":"金", "金":"水", "水":"木" };
+const CONTROLS = { "木":"土", "土":"水", "水":"火", "火":"金", "金":"木" };
+function elementRelation(ea, eb) {
+  if (ea === eb) return { type: "比和", direction: "same" };
+  if (GENERATES[ea] === eb) return { type: "相生", direction: "a->b" };
+  if (GENERATES[eb] === ea) return { type: "相生", direction: "b->a" };
+  if (CONTROLS[ea] === eb) return { type: "相剋", direction: "a->b" };
+  return { type: "相剋", direction: "b->a" };
+}
+// 天干合: 甲己・乙庚・丙辛・丁壬・戊癸
+function stemCombine(a, b) { return (a + 5) % 10 === b; }
+// 地支 relations. Branch indices: 子0 丑1 寅2 卯3 辰4 巳5 午6 未7 申8 酉9 戌10 亥11
+const BRANCH_PAIRS = {
+  "六合": [[0,1],[2,11],[3,10],[4,9],[5,8],[6,7]],
+  "害": [[0,7],[1,6],[2,5],[3,4],[8,11],[9,10]],
+  "破": [[0,9],[1,4],[2,11],[3,6],[5,8],[7,10]]
+};
+const SANGO_TRIOS = [
+  { branches: [8,0,4], element: "水" },   // 申子辰
+  { branches: [11,3,7], element: "木" },  // 亥卯未
+  { branches: [2,6,10], element: "火" },  // 寅午戌
+  { branches: [5,9,1], element: "金" }    // 巳酉丑
+];
+function branchRelations(a, b) {
+  const out = [];
+  const isPair = pairs => pairs.some(([x, y]) =>
+    (x === a && y === b) || (x === b && y === a));
+  if (isPair(BRANCH_PAIRS["六合"])) out.push("六合");
+  if (a !== b) {
+    const trio = SANGO_TRIOS.find(t => t.branches.includes(a) && t.branches.includes(b));
+    if (trio) out.push(`三合の半合（${trio.element}局）`);
+  }
+  if (Math.abs(a - b) === 6) out.push("冲");
+  // 刑: 子卯（無礼）／寅巳申（無恩）／丑戌未（恃勢）／辰・午・酉・亥の自刑
+  if (a === b) {
+    if ([4,6,9,11].includes(a)) out.push("刑（自刑）");
+  } else if (isPair([[0,3]])) out.push("刑（無礼の刑）");
+  else if ([2,5,8].includes(a) && [2,5,8].includes(b)) out.push("刑（無恩の刑）");
+  else if ([1,10,7].includes(a) && [1,10,7].includes(b)) out.push("刑（恃勢の刑）");
+  if (isPair(BRANCH_PAIRS["害"])) out.push("害");
+  if (isPair(BRANCH_PAIRS["破"])) out.push("破");
+  return out;
 }
 // ---- Horoscope wheel (inline SVG, pure string generation) ----
 // === WHEEL START ===
@@ -978,6 +1027,68 @@ function personHtml(label, p, c) {
     <p class="note">節入りは毎年ほぼ同じ日付として近似しています（立春＝2月4日ごろ）。子時は23:00〜01:00で、23:00以降は翌日の日柱として計算しています。</p>`;
 }
 
+const ELEMENT_COLORS = { "木":"#7fb069", "火":"#e0653a", "土":"#c8a96e", "金":"#b8a24a", "水":"#3a7ca5" };
+function relationText(ea, eb) {
+  const r = elementRelation(ea, eb);
+  if (r.direction === "same") return `比和（同じ${ea}）`;
+  const verb = r.type === "相生" ? "生む" : "剋す";
+  return r.direction === "a->b"
+    ? `${r.type}（依頼者の${ea}がお相手の${eb}を${verb}）`
+    : `${r.type}（お相手の${eb}が依頼者の${ea}を${verb}）`;
+}
+function starRelationLine(title, starA, starB) {
+  const ea = STAR_ELEMENT[starA], eb = STAR_ELEMENT[starB];
+  return `<li>${title}：依頼者 ${STAR_NAMES[starA]}（${ea}）× お相手 ${STAR_NAMES[starB]}（${eb}）→ ${relationText(ea, eb)}</li>`;
+}
+function branchRelationLine(title, branchA, branchB) {
+  const rels = branchRelations(branchA, branchB);
+  return `<li>${title}：依頼者 ${BRANCHES[branchA]}（${BRANCH_ELEMENT[branchA]}）× お相手 ${BRANCHES[branchB]}（${BRANCH_ELEMENT[branchB]}）→ ${rels.length ? rels.join("・") : "特になし"}</li>`;
+}
+function compatibilityHtml(ca, cb) {
+  const ma = ca.mei, mb = cb.mei;
+  const dayStemA = ma.dayPillar.stem, dayStemB = mb.dayPillar.stem;
+  const ea = STEM_ELEMENT[dayStemA], eb = STEM_ELEMENT[dayStemB];
+  const combineNote = stemCombine(dayStemA, dayStemB) ? "・天干合" : "";
+  const balanceRows = ["木","火","土","金","水"].map(e => {
+    const bar = n => `<span class="balanceBar" style="width:${n * 18}px;background:${ELEMENT_COLORS[e]}"></span> ${n}`;
+    return `<tr><td>${e}</td><td class="balanceCell">${bar(ma.balance[e])}</td><td class="balanceCell">${bar(mb.balance[e])}</td></tr>`;
+  }).join("");
+  // All pillar-to-pillar 合 between the two charts
+  const pillarList = m => [["年柱", m.yearPillar], ["月柱", m.monthPillar],
+    ["日柱", m.dayPillar], ...(m.hourPillar ? [["時柱", m.hourPillar]] : [])];
+  const cross = [];
+  for (const [la, pa] of pillarList(ma)) {
+    for (const [lb, pb] of pillarList(mb)) {
+      if (stemCombine(pa.stem, pb.stem))
+        cross.push(`天干合：依頼者の${la} ${STEMS[pa.stem]} × お相手の${lb} ${STEMS[pb.stem]}`);
+      const rels = branchRelations(pa.branch, pb.branch)
+        .filter(r => r === "六合" || r.startsWith("三合の半合"));
+      for (const r of rels)
+        cross.push(`${r}：依頼者の${la} ${BRANCHES[pa.branch]} × お相手の${lb} ${BRANCHES[pb.branch]}`);
+    }
+  }
+  const crossItems = cross.length
+    ? cross.map(x => `<li>${x}</li>`).join("")
+    : "<li>柱同士の天干合・六合・半合はありません</li>";
+  return `
+    <h3>本命星・命式の相性（情報のみ）</h3>
+    <h4>九星</h4>
+    <ul class="compact">
+      ${starRelationLine("本命星", ma.honmei, mb.honmei)}
+      ${starRelationLine("月命星", ma.getsumei, mb.getsumei)}
+    </ul>
+    <h4>命式</h4>
+    <ul class="compact">
+      <li>日干：依頼者 ${STEMS[dayStemA]}（${ea}）× お相手 ${STEMS[dayStemB]}（${eb}）→ ${relationText(ea, eb)}${combineNote}</li>
+      ${branchRelationLine("日支", ma.dayPillar.branch, mb.dayPillar.branch)}
+      ${branchRelationLine("年支", ma.yearPillar.branch, mb.yearPillar.branch)}
+    </ul>
+    <h4>五行バランス比較</h4>
+    <table><tr><th>五行</th><th>依頼者</th><th>お相手</th></tr>${balanceRows}</table>
+    <h4>柱同士の合</h4>
+    <ul class="compact">${crossItems}</ul>`;
+}
+
 window.calcCharts = function () {
   const out = document.getElementById("chartResult");
   const a = readPerson("A", "依頼者");
@@ -998,6 +1109,7 @@ window.calcCharts = function () {
       <div class="wheelWrap">${wheelSvg({ asc: ca.cusps[1], cusps: ca.cusps, planets: ca.planetList, aspects: [], outerPlanets: cb.planetList, outerAspects: syn })}</div>
       <p class="note" style="text-align:center">内側＝依頼者（ハウスも依頼者のもの）／外側の青い天体＝お相手。${ASPECT_LEGEND}</p>
       <ul class="compact">${items}</ul>`;
+    html += compatibilityHtml(ca, cb);
   }
   out.innerHTML = html;
 };
