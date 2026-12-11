@@ -42,6 +42,12 @@
     }
     .latlon { display: flex; gap: 10px; }
     .latlon > div { flex: 1; }
+    .ymd, .hm { display: flex; align-items: center; gap: 6px; }
+    .ymd input, .hm input { text-align: center; }
+    .ymd .year { flex: 1.6; }
+    .ymd .month, .ymd .day, .hm input { flex: 1; }
+    .ymd span, .hm span { font-weight: bold; font-size: 14px; }
+    .error { color: #b3261e; font-weight: bold; line-height: 1.6; }
     .note { font-size: 12px; color: #8a6a64; line-height: 1.6; }
     table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 8px 0 16px; }
     th, td { border-bottom: 1px solid #f0ddd9; padding: 6px 4px; text-align: left; }
@@ -105,11 +111,19 @@
   <div class="person" id="personA">
     <h3>依頼者</h3>
     <label>生年月日</label>
-    <input type="date" id="dateA">
+    <div class="ymd">
+      <input type="text" class="year" id="yearA" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="1990" autocomplete="off" data-maxlen="4" data-next="monthA"><span>年</span>
+      <input type="text" class="month" id="monthA" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="6" autocomplete="off" data-maxlen="2" data-next="dayA"><span>月</span>
+      <input type="text" class="day" id="dayA" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="15" autocomplete="off" data-maxlen="2" data-next="hourA"><span>日</span>
+    </div>
     <label>出生時刻（不明なら空欄）</label>
-    <input type="time" id="timeA">
-    <label>出生地（都道府県）</label>
-    <select id="prefA"></select>
+    <div class="hm">
+      <input type="text" id="hourA" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="10" autocomplete="off" data-maxlen="2" data-next="minuteA"><span>時</span>
+      <input type="text" id="minuteA" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="30" autocomplete="off" data-maxlen="2"><span>分</span>
+    </div>
+    <label>出生地（都道府県名を入力）</label>
+    <input type="text" id="prefA" list="prefList" placeholder="例：東京" autocomplete="off">
+    <p class="note" id="prefNoteA"></p>
     <div class="latlon">
       <div><label>緯度</label><input type="number" step="0.01" id="latA"></div>
       <div><label>経度</label><input type="number" step="0.01" id="lonA"></div>
@@ -119,18 +133,27 @@
   <div class="person" id="personB">
     <h3>お相手（空欄でもOK）</h3>
     <label>生年月日</label>
-    <input type="date" id="dateB">
+    <div class="ymd">
+      <input type="text" class="year" id="yearB" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="1990" autocomplete="off" data-maxlen="4" data-next="monthB"><span>年</span>
+      <input type="text" class="month" id="monthB" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="6" autocomplete="off" data-maxlen="2" data-next="dayB"><span>月</span>
+      <input type="text" class="day" id="dayB" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="15" autocomplete="off" data-maxlen="2" data-next="hourB"><span>日</span>
+    </div>
     <label>出生時刻（不明なら空欄）</label>
-    <input type="time" id="timeB">
-    <label>出生地（都道府県）</label>
-    <select id="prefB"></select>
+    <div class="hm">
+      <input type="text" id="hourB" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="10" autocomplete="off" data-maxlen="2" data-next="minuteB"><span>時</span>
+      <input type="text" id="minuteB" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="30" autocomplete="off" data-maxlen="2"><span>分</span>
+    </div>
+    <label>出生地（都道府県名を入力）</label>
+    <input type="text" id="prefB" list="prefList" placeholder="例：東京" autocomplete="off">
+    <p class="note" id="prefNoteB"></p>
     <div class="latlon">
       <div><label>緯度</label><input type="number" step="0.01" id="latB"></div>
       <div><label>経度</label><input type="number" step="0.01" id="lonB"></div>
     </div>
   </div>
 
-  <p class="note">出生地は都道府県庁所在地の緯度経度で計算します。市区町村が分かる場合は緯度・経度を直接直してください。時刻不明の場合はサンライズチャート（太陽＝ASC）で、天体の位置はその日の12:00（日本時間）の位置です。</p>
+  <datalist id="prefList"></datalist>
+  <p class="note">出生地に都道府県名を入れると、都道府県庁所在地の緯度経度が自動で入ります。市区町村が分かる場合は緯度・経度を直接直してください。時刻不明の場合はサンライズチャート（太陽＝ASC）で、天体の位置はその日の12:00（日本時間）の位置です。</p>
   <button onclick="calcCharts()">計算する</button>
   <div id="chartResult"></div>
 </div>
@@ -475,20 +498,106 @@ const PREFECTURES = [
   ["佐賀県",33.25,130.30],["長崎県",32.75,129.87],["熊本県",32.79,130.74],["大分県",33.24,131.61],
   ["宮崎県",31.91,131.42],["鹿児島県",31.56,130.56],["沖縄県",26.21,127.68]
 ];
-function setupPrefectures(suffix) {
-  const sel = document.getElementById("pref" + suffix);
-  sel.innerHTML = PREFECTURES.map((p, i) =>
-    `<option value="${i}"${p[0] === "東京都" ? " selected" : ""}>${p[0]}</option>`).join("");
+// === INPUT START ===
+// Pure input parsing/validation (no DOM). Extracted for Node tests.
+function normalizeDigits(str) {
+  return String(str ?? "").replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).trim();
+}
+function parseBirthDate(yearStr, monthStr, dayStr, label) {
+  const ys = normalizeDigits(yearStr), ms = normalizeDigits(monthStr), ds = normalizeDigits(dayStr);
+  if (!ys && !ms && !ds) return { status: "blank" };
+  if (!ys || !ms || !ds) return { error: `${label}の生年月日は、年・月・日を全部入れてね🐣` };
+  if (!/^\d+$/.test(ys) || !/^\d+$/.test(ms) || !/^\d+$/.test(ds)) {
+    return { error: `${label}の生年月日は数字で入れてね🐣` };
+  }
+  const y = Number(ys), m = Number(ms), d = Number(ds);
+  if (y < 1900 || y > 2100) return { error: `${label}の生年は1900〜2100年で入れてね🐣（${y}年になってるよ）` };
+  if (m < 1 || m > 12) return { error: `${label}の生まれ月は1〜12月で入れてね🐣（${m}月になってるよ）` };
+  const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  const daysInMonth = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
+  if (d < 1 || d > daysInMonth) return { error: `${label}の生年月日、${y}年${m}月は${daysInMonth}日までだよ🐣（${d}日になってるよ）` };
+  return { status: "ok", y, m, d };
+}
+function parseBirthTime(hourStr, minuteStr, label) {
+  const hs = normalizeDigits(hourStr), ms = normalizeDigits(minuteStr);
+  if (!hs && !ms) return { status: "ok", hour: null, minute: 0 };
+  if (!hs) return { error: `${label}の出生時刻は、時も入れてね🐣（分だけ入ってるよ）` };
+  if (!/^\d+$/.test(hs) || (ms && !/^\d+$/.test(ms))) {
+    return { error: `${label}の出生時刻は数字で入れてね🐣` };
+  }
+  const hour = Number(hs), minute = ms ? Number(ms) : 0;
+  if (hour > 23) return { error: `${label}の出生時刻の時は0〜23時で入れてね🐣（${hour}時になってるよ）` };
+  if (minute > 59) return { error: `${label}の出生時刻の分は0〜59分で入れてね🐣（${minute}分になってるよ）` };
+  return { status: "ok", hour, minute };
+}
+function findPrefecture(text) {
+  const t = normalizeDigits(text).replace(/\s+/g, "");
+  if (!t) return null;
+  for (const p of PREFECTURES) {
+    const name = p[0];
+    const base = name === "北海道" ? name : name.replace(/[都府県]$/, "");
+    if (t === name || t === base) return p;
+  }
+  return null;
+}
+function parsePersonInput(raw, label) {
+  const date = parseBirthDate(raw.year, raw.month, raw.day, label);
+  if (date.error) return date;
+  const time = parseBirthTime(raw.hour, raw.minute, label);
+  if (date.status === "blank") {
+    // Date blank but time filled = partially filled, not a skip.
+    if (time.error || time.hour !== null) {
+      return { error: `${label}の生年月日を入れてね🐣（出生時刻だけ入ってるよ）` };
+    }
+    return { status: "blank" };
+  }
+  if (time.error) return time;
+  const lat = parseFloat(raw.lat), lon = parseFloat(raw.lon);
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lon) || lon < -180 || lon > 180) {
+    return { error: `${label}の出生地の緯度・経度を確認してね🐣` };
+  }
+  return { status: "ok", y: date.y, m: date.m, d: date.d, hour: time.hour, minute: time.minute, lat, lon };
+}
+// === INPUT END ===
+
+function setupPlaceInput(suffix) {
+  const input = document.getElementById("pref" + suffix);
+  const note = document.getElementById("prefNote" + suffix);
+  const latEl = document.getElementById("lat" + suffix);
+  const lonEl = document.getElementById("lon" + suffix);
   const update = () => {
-    const p = PREFECTURES[Number(sel.value)];
-    document.getElementById("lat" + suffix).value = p[1];
-    document.getElementById("lon" + suffix).value = p[2];
+    const match = findPrefecture(input.value);
+    if (match) {
+      latEl.value = match[1];
+      lonEl.value = match[2];
+      note.textContent = `${match[0]}（都道府県庁所在地）の緯度・経度を入れました。市区町村が分かれば下の緯度・経度を手直ししてください。`;
+    } else if (input.value.trim()) {
+      note.textContent = "都道府県名と一致しなかったので、緯度・経度は今入っている値のまま使います。市区町村が分かれば緯度・経度を手直ししてください。";
+    } else {
+      note.textContent = "出生地が空欄のときは、下の緯度・経度の値で計算します。";
+    }
   };
-  sel.addEventListener("change", update);
+  input.addEventListener("input", update);
+  input.value = "東京都";
   update();
 }
-setupPrefectures("A");
-setupPrefectures("B");
+document.getElementById("prefList").innerHTML =
+  PREFECTURES.map(p => `<option value="${p[0]}"></option>`).join("");
+setupPlaceInput("A");
+setupPlaceInput("B");
+
+// Numeric fields: keep digits only, auto-advance when full.
+document.querySelectorAll("[data-maxlen]").forEach(el => {
+  el.addEventListener("input", () => {
+    const maxlen = Number(el.dataset.maxlen);
+    const digits = normalizeDigits(el.value).replace(/\D/g, "").slice(0, maxlen);
+    if (el.value !== digits) el.value = digits;
+    if (digits.length >= maxlen && el.dataset.next) {
+      const next = document.getElementById(el.dataset.next);
+      if (next) { next.focus(); next.select(); }
+    }
+  });
+});
 
 // ---- Card draw + history ----
 const HISTORY_KEY = "lineUranaiHistoryV2";
@@ -607,16 +716,13 @@ function drawKamigami() {
 }
 
 // ---- Chart calculation UI ----
-function readPerson(suffix) {
-  const dateVal = document.getElementById("date" + suffix).value;
-  if (!dateVal) return null;
-  const [y, m, d] = dateVal.split("-").map(Number);
-  const timeVal = document.getElementById("time" + suffix).value;
-  let hour = null, minute = 0;
-  if (timeVal) { [hour, minute] = timeVal.split(":").map(Number); }
-  const lat = parseFloat(document.getElementById("lat" + suffix).value);
-  const lon = parseFloat(document.getElementById("lon" + suffix).value);
-  return { y, m, d, hour, minute, lat, lon };
+function readPerson(suffix, label) {
+  const val = id => document.getElementById(id + suffix).value;
+  return parsePersonInput({
+    year: val("year"), month: val("month"), day: val("day"),
+    hour: val("hour"), minute: val("minute"),
+    lat: val("lat"), lon: val("lon")
+  }, label);
 }
 
 function computeChart(p) {
@@ -691,13 +797,15 @@ function personHtml(label, p, c) {
 }
 
 window.calcCharts = function () {
-  const a = readPerson("A");
-  const b = readPerson("B");
   const out = document.getElementById("chartResult");
-  if (!a) { out.innerHTML = "<p>依頼者の生年月日を入れてね🐣</p>"; return; }
+  const a = readPerson("A", "依頼者");
+  if (a.error) { out.innerHTML = `<p class="error">⚠ ${a.error}</p>`; return; }
+  if (a.status === "blank") { out.innerHTML = "<p>依頼者の生年月日を入れてね🐣</p>"; return; }
+  const b = readPerson("B", "お相手");
+  if (b.error) { out.innerHTML = `<p class="error">⚠ ${b.error}</p>`; return; }
   const ca = computeChart(a);
   let html = personHtml("依頼者", a, ca);
-  if (b) {
+  if (b.status === "ok") {
     const cb = computeChart(b);
     html += personHtml("お相手", b, cb);
     const syn = findAspects(ca.planetList, cb.planetList, false);
