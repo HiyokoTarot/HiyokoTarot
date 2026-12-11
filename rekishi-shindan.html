@@ -1,0 +1,1689 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>歴史人物タイプ診断 試作品</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f6efe0;
+        --bg-top: #fbf7ec;
+        --card: #fffdf6;
+        --card-2: #faf3e2;
+        --ink: #33261a;
+        --sub: #77644d;
+        --line: #dfcfa9;
+        --primary: #3d2b1a;
+        --primary-ink: #faf3e2;
+        --vermillion: #a8402a;
+        --gold: #8a6600;
+        --gold-bg: #f6ecd2;
+        --rare-bg: #f7e3d6;
+        --chip-bg: #f1e6cb;
+        --texture: rgba(138, 102, 0, 0.09);
+        --shadow: 0 6px 20px rgba(61, 43, 26, 0.08);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #1b1510;
+          --bg-top: #221a12;
+          --card: #292019;
+          --card-2: #231b13;
+          --ink: #f2e8d5;
+          --sub: #c4b198;
+          --line: #4d3c28;
+          --primary: #dfc078;
+          --primary-ink: #2a2013;
+          --vermillion: #e59a7d;
+          --gold: #d9b45c;
+          --gold-bg: #3a2f19;
+          --rare-bg: #3d2620;
+          --chip-bg: #3a2f1f;
+          --texture: rgba(217, 180, 92, 0.10);
+          --shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        font-family: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", sans-serif;
+        background:
+          radial-gradient(circle, var(--texture) 0.8px, transparent 0.9px) 0 0 / 26px 26px,
+          radial-gradient(circle, var(--texture) 0.7px, transparent 0.8px) 13px 17px / 34px 34px,
+          linear-gradient(180deg, var(--bg-top), var(--bg) 340px);
+        color: var(--ink);
+        line-height: 1.65;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      main { max-width: 760px; margin: 0 auto; padding: 28px 18px 56px; }
+      h1, h2, .serif { font-family: "Shippori Mincho B1", "Hiragino Mincho ProN", serif; }
+      header { text-align: center; margin-bottom: 22px; }
+      .ring {
+        width: 38px; height: 38px; margin: 0 auto 8px; border-radius: 50%;
+        border: 1px solid var(--gold); display: grid; place-items: center;
+        font-size: 19px; background: var(--card);
+      }
+      h1 { font-size: clamp(26px, 6vw, 36px); margin: 0 0 6px; letter-spacing: 0.08em; }
+      h1::after {
+        content: ""; display: block; width: 64px; height: 1px;
+        background: var(--gold); margin: 14px auto 2px;
+      }
+      header p { margin: 0 auto; max-width: 30em; color: var(--sub); font-size: 14.5px; text-wrap: balance; }
+      .card {
+        background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+        padding: 22px; box-shadow: var(--shadow); margin-bottom: 18px;
+      }
+      .card h2 { font-size: 17px; margin: 0 0 14px; letter-spacing: 0.06em; }
+      .card > h2:not(.winner-name) { border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+      .date-row { display: flex; gap: 10px; align-items: flex-end; }
+      .field { flex: 1; }
+      .field.year { flex: 1.4; }
+      .field label { display: block; font-size: 13px; color: var(--sub); margin-bottom: 5px; font-weight: 700; }
+      .field input, .field select {
+        width: 100%; min-height: 52px; font-size: 19px; text-align: center;
+        border: 1.5px solid var(--line); border-radius: 8px; background: var(--card-2);
+        color: var(--ink); font-family: inherit; padding: 8px 4px;
+      }
+      .field input:focus, .field select:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+      .unit { padding-bottom: 14px; color: var(--sub); font-size: 14px; }
+      .actions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+      button {
+        min-height: 52px; border-radius: 8px; font-family: inherit; font-weight: 700;
+        font-size: 16px; cursor: pointer; padding: 10px 18px; white-space: nowrap;
+      }
+      .primary {
+        flex: 1 1 130px; background: var(--primary); color: var(--primary-ink);
+        border: 1px solid var(--primary); letter-spacing: 0.1em;
+        box-shadow: inset 0 -2px 0 var(--gold);
+      }
+      .primary:active { transform: scale(0.985); }
+      .ghost { background: transparent; color: var(--sub); border: 1.5px solid var(--line); font-size: 14.5px; }
+      .error { color: var(--vermillion); font-size: 14px; margin: 12px 0 0; display: none; }
+      .error.show { display: block; }
+      #result { display: none; }
+      #result.show { display: block; animation: rise 0.45s ease both; }
+      @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+      @media (prefers-reduced-motion: reduce) { #result.show { animation: none; } }
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip {
+        background: var(--chip-bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px; font-size: 14px;
+      }
+      .chip b { font-weight: 700; }
+      .chip span { color: var(--sub); font-size: 12.5px; margin-right: 5px; }
+      .winner {
+        text-align: center; border: 1.5px solid var(--gold);
+        outline: 1px solid var(--line); outline-offset: -7px;
+        background: linear-gradient(180deg, var(--gold-bg), var(--card) 55%);
+        padding: 28px 24px;
+      }
+      .rank-label { color: var(--gold); font-weight: 700; letter-spacing: 0.25em; font-size: 13px; margin: 0 0 4px; }
+      .card .winner-name { font-size: clamp(32px, 9vw, 46px); margin: 0; line-height: 1.3; }
+      .winner-type { font-size: clamp(17px, 4.5vw, 21px); margin: 2px 0 0; }
+      .rare-badge {
+        display: inline-block; background: var(--vermillion); color: #fff; font-weight: 700;
+        border-radius: 4px; padding: 3px 14px; font-size: 13.5px; letter-spacing: 0.18em; margin-bottom: 8px;
+      }
+      @media (prefers-color-scheme: dark) { .rare-badge { color: #2a0f0a; } }
+      .score { font-size: 15px; color: var(--sub); margin: 10px 0 0; }
+      .score b { font-size: 34px; color: var(--vermillion); font-family: "Shippori Mincho B1", serif; }
+      .meta { color: var(--sub); font-size: 14px; margin: 4px 0 0; }
+      .tie-note { color: var(--vermillion); font-size: 14px; font-weight: 700; margin: 10px 0 0; }
+      table.breakdown { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 14.5px; text-align: left; }
+      table.breakdown th, table.breakdown td { padding: 8px 6px; border-top: 1px solid var(--line); vertical-align: top; }
+      table.breakdown th { color: var(--sub); font-weight: 700; white-space: nowrap; width: 4.5em; }
+      table.breakdown td.pts { text-align: right; font-weight: 700; white-space: nowrap; width: 4em; }
+      tr.hit td.pts { color: var(--vermillion); }
+      tr.miss { color: var(--sub); }
+      .hit-mark { color: var(--vermillion); font-weight: 700; }
+      .runners { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+      @media (max-width: 560px) { .runners { grid-template-columns: 1fr; } }
+      .runner .rank-label { letter-spacing: 0.2em; }
+      .runner-name { font-size: 24px; margin: 0; }
+      .runner .score b { font-size: 24px; }
+      .match-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+      .match-chips .chip { font-size: 13px; padding: 3px 10px; }
+      .match-chips .chip.rare-chip { background: var(--rare-bg); color: var(--vermillion); font-weight: 700; }
+      details.card summary { cursor: pointer; font-weight: 700; min-height: 36px; display: flex; align-items: center; }
+      details.card ul { margin: 10px 0 4px; padding-left: 1.3em; font-size: 14.5px; }
+      details.card li { margin-bottom: 4px; }
+      footer { text-align: center; color: var(--sub); font-size: 13px; margin-top: 26px; }
+      footer p { margin: 4px 0; }
+      [hidden] { display: none !important; }
+      .tabs {
+        display: flex; gap: 6px; background: var(--card); border: 1px solid var(--line);
+        border-radius: 10px; padding: 5px; margin-bottom: 18px; box-shadow: var(--shadow);
+      }
+      .tabs button {
+        flex: 1; min-height: 48px; border: none; background: transparent; color: var(--sub);
+        border-radius: 7px; font-size: 15.5px; padding: 8px 6px; letter-spacing: 0.06em;
+      }
+      .tabs button[aria-selected="true"] { background: var(--primary); color: var(--primary-ink); }
+      .member-badge {
+        display: inline-block; background: var(--gold-bg); color: var(--gold);
+        border: 1px solid var(--gold); border-radius: 4px; padding: 2px 12px;
+        font-size: 12.5px; font-weight: 700; letter-spacing: 0.06em;
+      }
+      .compat-intro { text-align: center; margin-bottom: 16px; }
+      .compat-intro p { color: var(--sub); font-size: 14.5px; margin: 10px auto 0; max-width: 32em; text-wrap: balance; }
+      .segmented { display: flex; gap: 6px; margin-bottom: 18px; }
+      .segmented button {
+        flex: 1; min-height: 50px; border-radius: 8px; border: 1.5px solid var(--line);
+        background: var(--card); color: var(--sub); font-size: 15.5px; padding: 8px 6px;
+      }
+      .segmented button[aria-pressed="true"] { border-color: var(--gold); color: var(--ink); background: var(--gold-bg); }
+      .name-row { margin-bottom: 14px; }
+      .name-row label { display: block; font-size: 13px; color: var(--sub); margin-bottom: 5px; font-weight: 700; }
+      .name-row input {
+        width: 100%; min-height: 50px; font-size: 16px; border: 1.5px solid var(--line);
+        border-radius: 8px; background: var(--card-2); color: var(--ink); font-family: inherit; padding: 8px 14px;
+      }
+      .name-row input:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+      .hist-note { color: var(--sub); font-size: 13.5px; margin: 10px 0 0; }
+      .hist-note b { color: var(--vermillion); }
+      .hist-tools { display: grid; grid-template-columns: 1fr 170px; gap: 10px; }
+      @media (max-width: 560px) { .hist-tools { grid-template-columns: 1fr; } }
+      .hist-tools label { display: block; font-size: 13px; color: var(--sub); margin-bottom: 5px; font-weight: 700; }
+      .hist-tools input, .hist-tools select {
+        width: 100%; min-height: 52px; font-size: 16px; border: 1.5px solid var(--line);
+        border-radius: 8px; background: var(--card-2); color: var(--ink); font-family: inherit; padding: 8px 12px;
+      }
+      .hist-tools input:focus, .hist-tools select:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+      .hist-count { color: var(--sub); font-size: 13.5px; margin: 12px 0 0; }
+      .hist-count b { color: var(--ink); }
+      .selected-hist {
+        border: 1.5px solid var(--gold); background: var(--gold-bg); border-radius: 8px;
+        padding: 12px 14px; margin-top: 14px; font-size: 14.5px;
+      }
+      .selected-hist .sel-label { color: var(--gold); font-weight: 700; font-size: 12.5px; letter-spacing: 0.08em; }
+      .selected-hist .sel-name { font-family: "Shippori Mincho B1", serif; font-size: 21px; font-weight: 700; margin: 2px 0; }
+      .selected-hist p { margin: 2px 0; color: var(--sub); font-size: 13.5px; }
+      .selected-hist p b { color: var(--vermillion); }
+      .candidate-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+      .candidate-list li { min-width: 0; }
+      .candidate-list button {
+        width: 100%; display: flex; align-items: center; gap: 10px; text-align: left;
+        background: var(--card-2); border: 1.5px solid var(--line); border-radius: 8px;
+        color: var(--ink); padding: 10px 14px; min-height: 56px; font-weight: 400; white-space: normal;
+      }
+      .candidate-list button[aria-pressed="true"] { border-color: var(--gold); background: var(--gold-bg); }
+      .candidate-list button:active { transform: scale(0.99); }
+      .candidate-name { font-family: "Shippori Mincho B1", serif; font-size: 18px; font-weight: 700; flex: 1; min-width: 0; }
+      .candidate-name small { display: block; font-family: "Zen Kaku Gothic New", sans-serif; font-size: 12px; color: var(--sub); font-weight: 400; }
+      .diag-badge { flex: none; font-size: 11.5px; font-weight: 700; border-radius: 4px; padding: 2px 9px; }
+      .diag-badge.full { background: var(--chip-bg); color: var(--primary); }
+      .diag-badge.simple { background: var(--rare-bg); color: var(--vermillion); }
+      .quick-picks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+      .quick-picks button {
+        min-height: 44px; border-radius: 8px; border: 1.5px solid var(--line);
+        background: var(--card-2); color: var(--ink); font-size: 14.5px; padding: 6px 14px;
+      }
+      .more-btn { width: 100%; margin-top: 10px; }
+      #compat-result { display: none; }
+      #compat-result.show { display: block; animation: rise 0.45s ease both; }
+      @media (prefers-reduced-motion: reduce) { #compat-result.show { animation: none; } }
+      .compat-hero {
+        text-align: center; border: 1.5px solid var(--gold);
+        outline: 1px solid var(--line); outline-offset: -7px;
+        background: linear-gradient(180deg, var(--gold-bg), var(--card) 55%);
+        padding: 28px 24px;
+      }
+      .compat-names { font-size: clamp(21px, 6vw, 30px); margin: 10px 0 0; line-height: 1.4; overflow-wrap: anywhere; }
+      .compat-names .cross { color: var(--vermillion); margin: 0 0.35em; }
+      .compat-score { font-size: 15px; color: var(--sub); margin: 8px 0 0; }
+      .compat-score b { font-size: 52px; color: var(--vermillion); font-family: "Shippori Mincho B1", serif; line-height: 1.1; }
+      .compat-band { font-size: 19px; font-weight: 700; margin: 2px 0 0; }
+      .compat-reading { text-align: left; font-size: 15px; margin: 16px 0 0; }
+      .simple-note { color: var(--vermillion); font-weight: 700; font-size: 14px; margin: 10px 0 0; }
+      .chart-rows { display: grid; gap: 14px; }
+      .chart-row h3 { font-size: 15px; margin: 0 0 8px; overflow-wrap: anywhere; }
+      table.breakdown.compat-table th { width: 6.2em; white-space: normal; }
+      table.breakdown.compat-table td.pts { width: 4.6em; }
+      tr.unavailable { color: var(--sub); }
+      .ranking-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+      .ranking-list li { min-width: 0; }
+      .ranking-list button {
+        width: 100%; display: flex; align-items: center; gap: 12px; text-align: left;
+        background: var(--card-2); border: 1px solid var(--line); border-radius: 8px;
+        color: var(--ink); padding: 10px 14px; min-height: 56px; font-weight: 400; white-space: normal;
+      }
+      .ranking-list button:active { transform: scale(0.99); }
+      .ranking-rank { color: var(--gold); font-weight: 700; font-size: 14px; white-space: nowrap; }
+      .ranking-name { font-family: "Shippori Mincho B1", serif; font-size: 19px; font-weight: 700; flex: 1; min-width: 0; }
+      .ranking-name small { display: block; font-family: "Zen Kaku Gothic New", sans-serif; font-size: 12px; color: var(--sub); font-weight: 400; }
+      .ranking-score { color: var(--vermillion); font-weight: 700; font-size: 19px; white-space: nowrap; }
+      .ranking-score small { color: var(--sub); font-size: 12px; font-weight: 400; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="ring" aria-hidden="true">🐣</div>
+        <h1>歴史人物タイプ診断</h1>
+        <p>生年月日から星回りを計算して、歴史人物80人の中からあなたと一番近いタイプを診断します（試作品）</p>
+      </header>
+
+      <nav class="tabs" role="tablist" aria-label="診断の切り替え">
+        <button id="tab-type" type="button" role="tab" aria-selected="true" aria-controls="panel-type">タイプ診断</button>
+        <button id="tab-compat" type="button" role="tab" aria-selected="false" aria-controls="panel-compat">相性診断</button>
+      </nav>
+
+      <div id="panel-type" role="tabpanel" aria-labelledby="tab-type">
+      <section class="card" aria-label="生年月日の入力">
+        <h2>あなたの生年月日</h2>
+        <div class="date-row">
+          <div class="field year">
+            <label for="year">年（西暦）</label>
+            <input id="year" type="number" inputmode="numeric" placeholder="1990" min="1000" max="2100" />
+          </div>
+          <span class="unit">年</span>
+          <div class="field">
+            <label for="month">月</label>
+            <select id="month"></select>
+          </div>
+          <span class="unit">月</span>
+          <div class="field">
+            <label for="day">日</label>
+            <select id="day"></select>
+          </div>
+          <span class="unit">日</span>
+        </div>
+        <p class="error" id="error" role="alert"></p>
+        <div class="actions">
+          <button class="primary" id="diagnose" type="button">診断する</button>
+          <button class="ghost" id="random" type="button">ランダムな日付で試す</button>
+        </div>
+      </section>
+
+      <div id="result" aria-live="polite">
+        <section class="card">
+          <h2>あなたの星回り</h2>
+          <div class="chips" id="my-chart"></div>
+        </section>
+        <section class="card winner" id="winner"></section>
+        <div class="runners" id="runners"></div>
+      </div>
+
+      <details class="card">
+        <summary>配点のルール</summary>
+        <ul>
+          <li><b>日柱</b>が一致：40点（天干だけ一致12点／地支だけ一致8点）</li>
+          <li><b>本命星</b>が一致：25点</li>
+          <li><b>星座</b>が一致：10点</li>
+          <li><b>月柱</b>が一致：8点（地支だけ一致4点）</li>
+          <li><b>月命星</b>が一致：5点</li>
+          <li><b>年柱</b>が一致：5点</li>
+          <li>織田信長・豊臣秀吉・徳川家康・坂本龍馬・西郷隆盛・渋沢栄一・夏目漱石・手塚治虫・美空ひばり・昭和天皇は<b>レア枠</b>として−12点。強く一致したときだけ現れます。</li>
+        </ul>
+        <p style="font-size:13.5px;color:var(--sub);margin:8px 0 0;">満点は93点です。立春・節入りは近似日（立春＝2月4日など）で切り替えて計算しています。境界日に生まれた方は、結果が少しずれることがあります。</p>
+      </details>
+      </div>
+
+      <div id="panel-compat" role="tabpanel" aria-labelledby="tab-compat" hidden>
+        <div class="compat-intro">
+          <span class="member-badge">会員限定コンテンツ（試作品では全表示）</span>
+          <p>「似ているか」ではなく、二人の星回りがどう響き合うかで見る相性診断です。人同士でも、歴史人物553人とでも占えます。</p>
+        </div>
+
+        <div class="segmented" role="group" aria-label="相性診断の相手の種類">
+          <button id="mode-person" type="button" aria-pressed="true">人 × 人</button>
+          <button id="mode-hist" type="button" aria-pressed="false">人 × 歴史人物</button>
+        </div>
+
+        <section class="card" aria-label="一人目の入力">
+          <h2>一人目（あなた）</h2>
+          <div class="name-row">
+            <label for="a-name">名前（任意）</label>
+            <input id="a-name" type="text" placeholder="あなた" maxlength="20" autocomplete="off" />
+          </div>
+          <div class="date-row">
+            <div class="field year">
+              <label for="a-year">年（西暦）</label>
+              <input id="a-year" type="number" inputmode="numeric" placeholder="1990" min="1000" max="2100" />
+            </div>
+            <span class="unit">年</span>
+            <div class="field">
+              <label for="a-month">月</label>
+              <select id="a-month"></select>
+            </div>
+            <span class="unit">月</span>
+            <div class="field">
+              <label for="a-day">日</label>
+              <select id="a-day"></select>
+            </div>
+            <span class="unit">日</span>
+          </div>
+        </section>
+
+        <section class="card" id="b-person-card" aria-label="二人目の入力">
+          <h2>二人目（お相手）</h2>
+          <div class="name-row">
+            <label for="b-name">名前（任意）</label>
+            <input id="b-name" type="text" placeholder="お相手" maxlength="20" autocomplete="off" />
+          </div>
+          <div class="date-row">
+            <div class="field year">
+              <label for="b-year">年（西暦）</label>
+              <input id="b-year" type="number" inputmode="numeric" placeholder="1992" min="1000" max="2100" />
+            </div>
+            <span class="unit">年</span>
+            <div class="field">
+              <label for="b-month">月</label>
+              <select id="b-month"></select>
+            </div>
+            <span class="unit">月</span>
+            <div class="field">
+              <label for="b-day">日</label>
+              <select id="b-day"></select>
+            </div>
+            <span class="unit">日</span>
+          </div>
+        </section>
+
+        <section class="card" id="b-hist-card" aria-label="歴史人物の選択" hidden>
+          <h2>相手の歴史人物（553人）</h2>
+          <div class="hist-tools">
+            <div>
+              <label for="hist-search">名前で検索（部分一致）</label>
+              <input id="hist-search" type="search" placeholder="例：直江、信長、紫式部" autocomplete="off" />
+            </div>
+            <div>
+              <label for="hist-era">時代で絞る</label>
+              <select id="hist-era"></select>
+            </div>
+          </div>
+          <p class="hist-count" id="hist-count" aria-live="polite"></p>
+          <div class="selected-hist" id="selected-hist"></div>
+          <div id="hist-candidates"></div>
+        </section>
+
+        <p class="error" id="compat-error" role="alert"></p>
+        <div class="actions" style="margin:0 0 18px;">
+          <button class="primary" id="compat-diagnose" type="button">相性を診断する</button>
+          <button class="ghost" id="compat-random" type="button">ランダムな日付で試す</button>
+        </div>
+
+        <div id="compat-result" aria-live="polite"></div>
+
+        <details class="card">
+          <summary>相性の配点のルール</summary>
+          <ul>
+            <li><b>日干の関係</b>：25点満点。天干合（甲己・乙庚・丙辛・丁壬・戊癸）25点、五行の相生23点、比和（同じ五行）19〜20点、相剋9点。</li>
+            <li><b>日支の関係</b>：25点満点。六合25点、三合22点、同じ地支18点（自刑は14点）、通常15点、害10点、刑8点、冲6点。</li>
+            <li><b>本命星の関係</b>：20点満点。五行の相生20点、同じ本命星17点、同じ五行16点、相剋8点。</li>
+            <li><b>星座のエレメント</b>：15点満点。火×風・土×水15点、同じ星座15点、同じエレメント13点、火×土・風×水10点、火×水・土×風6点。</li>
+            <li><b>年支の関係</b>：15点満点。六合15点、三合13点、同じ地支11点、通常9点、害6点、刑5点、冲4点。</li>
+            <li>合計100点満点です。点が低くても「悪い相性」とは限りません。相剋や冲は、刺激し合って伸びる組み合わせとして読み解きます。</li>
+            <li>相手の歴史人物は<b>553人</b>から選べます。年月日まで確定している365人は上の5項目すべてで診断します。生年だけ分かる188人は、星座・月命星・月柱・日柱が不明のため、本命星と年支だけの<b>簡易診断</b>です（35点満点を100点に換算）。生年が推定の人物は「（推定）」と表示します。例えば直江兼続は永禄3年（1560年）生まれで月日不明、斎藤道三は明応3年頃（1494年頃）生まれと推定され生年にも異説があります。</li>
+            <li>「相性のいい歴史人物ランキング」は、タイプ診断の<b>80人</b>の中から上位5人を出します。相手を名前で検索して選ぶときは、553人から選べます。</li>
+          </ul>
+          <p style="font-size:13.5px;color:var(--sub);margin:8px 0 0;">立春・節入りは近似日で切り替えて計算しています。境界日に生まれた方は、結果が少しずれることがあります。</p>
+        </details>
+      </div>
+
+      <footer>
+        <p>歴史をヒヨコが占うとこうなる</p>
+        <p>これは試作品です。守護神の割り当てはこれから決めていきます。相性診断は会員限定コンテンツの試作品です。</p>
+      </footer>
+    </main>
+
+    <script>
+      // 候補80人: [人物名, 時代, 生年月日(グレゴリオ暦), 星座, 本命星, 月命星, 年柱, 月柱, 日柱, レア枠か]
+      var PEOPLE = [["平清盛", "平安", "1118年2月17日", "みずがめ座", "九紫火星", "五黄土星", "戊戌", "甲寅", "辛丑", false], ["源頼朝", "鎌倉", "1147年5月16日", "おうし座", "七赤金星", "五黄土星", "丁卯", "乙巳", "辛丑", false], ["北条時宗", "鎌倉", "1251年6月12日", "ふたご座", "二黒土星", "七赤金星", "辛亥", "甲午", "甲戌", false], ["法然", "鎌倉", "1133年5月20日", "おうし座", "三碧木星", "二黒土星", "癸丑", "丁巳", "壬辰", false], ["親鸞", "鎌倉", "1173年5月21日", "ふたご座", "八白土星", "八白土星", "癸巳", "丁巳", "癸亥", false], ["一休宗純", "南北朝・室町", "1394年2月9日", "みずがめ座", "三碧木星", "五黄土星", "甲戌", "丙寅", "辛丑", false], ["日蓮", "鎌倉", "1222年4月6日", "おひつじ座", "四緑木星", "六白金星", "壬午", "甲辰", "乙未", false], ["足利尊氏", "南北朝・室町", "1305年8月26日", "おとめ座", "二黒土星", "五黄土星", "乙巳", "甲申", "壬申", false], ["足利義満", "南北朝・室町", "1358年10月3日", "てんびん座", "三碧木星", "七赤金星", "戊戌", "辛酉", "戊子", false], ["織田信長", "戦国・安土桃山", "1534年7月3日", "かに座", "七赤金星", "四緑木星", "甲午", "庚午", "戊寅", true], ["豊臣秀吉", "戦国・安土桃山", "1537年3月27日", "おひつじ座", "四緑木星", "七赤金星", "丁酉", "癸卯", "丙辰", true], ["黒田官兵衛", "戦国・安土桃山", "1547年1月1日", "やぎ座", "四緑木星", "七赤金星", "丙午", "庚子", "癸未", false], ["前田利家", "戦国・安土桃山", "1539年1月25日", "みずがめ座", "三碧木星", "三碧木星", "戊戌", "乙丑", "乙丑", false], ["加藤清正", "戦国・安土桃山", "1562年8月4日", "しし座", "六白金星", "九紫火星", "壬戌", "丁未", "丁丑", false], ["豊臣秀頼", "戦国・安土桃山", "1593年8月29日", "おとめ座", "二黒土星", "五黄土星", "癸巳", "庚申", "乙酉", false], ["武田信玄", "戦国・安土桃山", "1521年12月11日", "いて座", "二黒土星", "一白水星", "辛巳", "庚子", "辛亥", false], ["上杉謙信", "戦国・安土桃山", "1530年2月28日", "うお座", "二黒土星", "二黒土星", "庚寅", "戊寅", "壬子", false], ["毛利元就", "戦国・安土桃山", "1497年4月25日", "おうし座", "八白土星", "九紫火星", "丁巳", "甲辰", "丙辰", false], ["伊達政宗", "戦国・安土桃山", "1567年9月15日", "おとめ座", "一白水星", "一白水星", "丁卯", "己酉", "乙酉", false], ["徳川家康", "戦国・安土桃山", "1543年2月10日", "みずがめ座", "七赤金星", "八白土星", "癸卯", "甲寅", "壬寅", true], ["島津義弘", "戦国・安土桃山", "1535年8月21日", "しし座", "六白金星", "八白土星", "乙未", "甲申", "壬申", false], ["立花宗茂", "戦国・安土桃山", "1567年9月20日", "おとめ座", "一白水星", "一白水星", "丁卯", "己酉", "庚寅", false], ["徳川秀忠", "江戸初期・中期", "1579年5月2日", "おうし座", "七赤金星", "六白金星", "己卯", "戊辰", "壬申", false], ["徳川家光", "江戸初期・中期", "1604年8月12日", "しし座", "九紫火星", "八白土星", "甲辰", "壬申", "丙寅", false], ["徳川綱吉", "江戸初期・中期", "1646年2月23日", "うお座", "三碧木星", "五黄土星", "丙戌", "庚寅", "丙辰", false], ["徳川吉宗", "江戸初期・中期", "1684年11月27日", "いて座", "一白水星", "八白土星", "甲子", "乙亥", "癸丑", false], ["浅野内匠頭", "江戸初期・中期", "1667年9月28日", "てんびん座", "九紫火星", "七赤金星", "丁未", "己酉", "癸未", false], ["徳川光圀", "江戸初期・中期", "1628年7月11日", "かに座", "三碧木星", "九紫火星", "戊辰", "己未", "庚子", false], ["新井白石", "江戸初期・中期", "1657年3月24日", "おひつじ座", "一白水星", "七赤金星", "丁酉", "癸卯", "癸未", false], ["本居宣長", "江戸初期・中期", "1730年6月21日", "ふたご座", "九紫火星", "一白水星", "庚戌", "壬午", "甲戌", false], ["葛飾北斎", "江戸初期・中期", "1760年10月31日", "さそり座", "六白金星", "六白金星", "庚辰", "丙戌", "甲子", false], ["伊能忠敬", "江戸初期・中期", "1745年2月11日", "みずがめ座", "三碧木星", "五黄土星", "乙丑", "戊寅", "癸未", false], ["徳川慶喜", "幕末", "1837年10月28日", "さそり座", "一白水星", "九紫火星", "丁酉", "庚戌", "甲辰", false], ["井伊直弼", "幕末", "1815年11月29日", "いて座", "五黄土星", "二黒土星", "乙亥", "丁亥", "庚辰", false], ["勝海舟", "幕末", "1823年3月12日", "うお座", "六白金星", "四緑木星", "癸未", "乙卯", "庚子", false], ["天璋院篤姫", "幕末", "1836年2月5日", "みずがめ座", "二黒土星", "二黒土星", "丙申", "庚寅", "癸酉", false], ["和宮", "幕末", "1846年7月3日", "かに座", "一白水星", "四緑木星", "丙午", "甲午", "甲午", false], ["小栗忠順", "幕末", "1827年7月16日", "かに座", "二黒土星", "六白金星", "丁亥", "丁未", "丁卯", false], ["榎本武揚", "幕末", "1836年10月5日", "てんびん座", "二黒土星", "四緑木星", "丙申", "丁酉", "丙子", false], ["松平容保", "幕末", "1836年2月15日", "みずがめ座", "二黒土星", "二黒土星", "丙申", "庚寅", "癸未", false], ["佐久間象山", "幕末", "1811年3月22日", "おひつじ座", "九紫火星", "四緑木星", "辛未", "辛卯", "丁未", false], ["坂本龍馬", "幕末", "1836年1月3日", "やぎ座", "三碧木星", "四緑木星", "乙未", "戊子", "庚子", true], ["西郷隆盛", "幕末", "1828年1月23日", "みずがめ座", "二黒土星", "九紫火星", "丁亥", "癸丑", "戊寅", true], ["大久保利通", "幕末", "1830年9月26日", "てんびん座", "八白土星", "四緑木星", "庚寅", "乙酉", "乙未", false], ["近藤勇", "幕末", "1834年11月9日", "さそり座", "四緑木星", "八白土星", "甲午", "乙亥", "庚子", false], ["新島八重", "幕末", "1845年12月29日", "やぎ座", "二黒土星", "一白水星", "乙巳", "戊子", "戊子", false], ["渋沢栄一", "幕末", "1840年3月16日", "うお座", "七赤金星", "七赤金星", "庚子", "己卯", "甲戌", true], ["吉田松陰", "幕末", "1830年9月20日", "おとめ座", "八白土星", "四緑木星", "庚寅", "乙酉", "己丑", false], ["高杉晋作", "幕末", "1839年9月27日", "てんびん座", "八白土星", "四緑木星", "己亥", "癸酉", "癸未", false], ["木戸孝允", "幕末", "1833年8月11日", "しし座", "五黄土星", "五黄土星", "癸巳", "庚申", "乙丑", false], ["土方歳三", "幕末", "1835年5月31日", "ふたご座", "三碧木星", "二黒土星", "乙未", "辛巳", "癸亥", false], ["明治天皇", "明治・大正", "1852年11月3日", "さそり座", "四緑木星", "九紫火星", "壬子", "庚戌", "己巳", false], ["乃木希典", "明治・大正", "1849年12月25日", "やぎ座", "七赤金星", "七赤金星", "己酉", "丙子", "乙巳", false], ["東郷平八郎", "明治・大正", "1848年1月27日", "みずがめ座", "九紫火星", "三碧木星", "丁未", "癸丑", "丁卯", false], ["陸奥宗光", "明治・大正", "1844年8月20日", "しし座", "三碧木星", "八白土星", "甲辰", "壬申", "壬申", false], ["津田梅子", "明治・大正", "1864年12月31日", "やぎ座", "一白水星", "七赤金星", "甲子", "丙子", "庚午", false], ["嘉納治五郎", "明治・大正", "1860年12月10日", "いて座", "五黄土星", "一白水星", "庚申", "戊子", "戊子", false], ["北里柴三郎", "明治・大正", "1853年1月29日", "みずがめ座", "四緑木星", "六白金星", "壬子", "癸丑", "丙申", false], ["野口英世", "明治・大正", "1876年11月9日", "さそり座", "七赤金星", "八白土星", "丙子", "己亥", "辛巳", false], ["牧野富太郎", "明治・大正", "1862年5月22日", "ふたご座", "三碧木星", "二黒土星", "壬戌", "乙巳", "丙子", false], ["平塚らいてう", "明治・大正", "1886年2月10日", "みずがめ座", "六白金星", "五黄土星", "丙戌", "庚寅", "辛丑", false], ["夏目漱石", "明治・大正", "1867年2月9日", "みずがめ座", "七赤金星", "八白土星", "丁卯", "壬寅", "庚申", true], ["森鴎外", "明治・大正", "1862年2月17日", "みずがめ座", "三碧木星", "五黄土星", "壬戌", "壬寅", "壬寅", false], ["樋口一葉", "明治・大正", "1872年5月2日", "おうし座", "二黒土星", "九紫火星", "壬申", "甲辰", "己酉", false], ["与謝野晶子", "明治・大正", "1878年12月7日", "いて座", "五黄土星", "一白水星", "戊寅", "甲子", "己未", false], ["正岡子規", "明治・大正", "1867年10月14日", "てんびん座", "七赤金星", "九紫火星", "丁卯", "庚戌", "丁卯", false], ["芥川龍之介", "明治・大正", "1892年3月1日", "うお座", "九紫火星", "五黄土星", "壬辰", "壬寅", "壬辰", false], ["宮沢賢治", "明治・大正", "1896年8月27日", "おとめ座", "五黄土星", "五黄土星", "丙申", "丙申", "壬子", false], ["昭和天皇", "昭和（1964年頃まで）", "1901年4月29日", "おうし座", "九紫火星", "三碧木星", "辛丑", "壬辰", "丁丑", true], ["山本五十六", "昭和（1964年頃まで）", "1884年4月4日", "おひつじ座", "八白土星", "一白水星", "甲申", "丁卯", "甲申", false], ["杉原千畝", "昭和（1964年頃まで）", "1900年1月1日", "やぎ座", "二黒土星", "一白水星", "己亥", "丙子", "甲戌", false], ["長谷川町子", "昭和（1964年頃まで）", "1920年1月30日", "みずがめ座", "九紫火星", "三碧木星", "己未", "丁丑", "丁亥", false], ["松下幸之助", "昭和（1964年頃まで）", "1894年11月27日", "いて座", "七赤金星", "八白土星", "甲午", "乙亥", "癸酉", false], ["本田宗一郎", "昭和（1964年頃まで）", "1906年11月17日", "さそり座", "四緑木星", "八白土星", "丙午", "己亥", "乙丑", false], ["湯川秀樹", "昭和（1964年頃まで）", "1907年1月23日", "みずがめ座", "四緑木星", "六白金星", "丙午", "辛丑", "壬申", false], ["太宰治", "昭和（1964年頃まで）", "1909年6月19日", "ふたご座", "一白水星", "四緑木星", "己酉", "庚午", "庚戌", false], ["川端康成", "昭和（1964年頃まで）", "1899年6月14日", "ふたご座", "二黒土星", "七赤金星", "己亥", "庚午", "癸丑", false], ["三島由紀夫", "昭和（1964年頃まで）", "1925年1月14日", "やぎ座", "四緑木星", "六白金星", "甲子", "丁丑", "戊戌", false], ["美空ひばり", "昭和（1964年頃まで）", "1937年5月29日", "ふたご座", "九紫火星", "二黒土星", "丁丑", "乙巳", "丙辰", true], ["手塚治虫", "昭和（1964年頃まで）", "1928年11月3日", "さそり座", "九紫火星", "六白金星", "戊辰", "壬戌", "丁未", true]];
+
+      var STEMS = "甲乙丙丁戊己庚辛壬癸";
+      var BRANCHES = "子丑寅卯辰巳午未申酉戌亥";
+      var STAR_NAMES = ["", "一白水星", "二黒土星", "三碧木星", "四緑木星", "五黄土星", "六白金星", "七赤金星", "八白土星", "九紫火星"];
+
+      function zodiacOf(month, day) {
+        var md = month * 100 + day;
+        if (md >= 321 && md <= 419) return "おひつじ座";
+        if (md >= 420 && md <= 520) return "おうし座";
+        if (md >= 521 && md <= 621) return "ふたご座";
+        if (md >= 622 && md <= 722) return "かに座";
+        if (md >= 723 && md <= 822) return "しし座";
+        if (md >= 823 && md <= 922) return "おとめ座";
+        if (md >= 923 && md <= 1023) return "てんびん座";
+        if (md >= 1024 && md <= 1122) return "さそり座";
+        if (md >= 1123 && md <= 1221) return "いて座";
+        if (md >= 1222 || md <= 119) return "やぎ座";
+        if (md >= 120 && md <= 218) return "みずがめ座";
+        return "うお座";
+      }
+
+      // 節入りの近似日と、その日から始まる月支
+      var SETSU = [
+        [1, 6, 1], [2, 4, 2], [3, 6, 3], [4, 5, 4], [5, 6, 5], [6, 6, 6],
+        [7, 7, 7], [8, 8, 8], [9, 8, 9], [10, 8, 10], [11, 7, 11], [12, 7, 0]
+      ];
+      function setsuBranch(month, day) {
+        var b = 0; // 1月6日より前は子月
+        for (var i = 0; i < SETSU.length; i++) {
+          if (month > SETSU[i][0] || (month === SETSU[i][0] && day >= SETSU[i][1])) b = SETSU[i][2];
+        }
+        return b;
+      }
+      function beforeRisshun(month, day) {
+        return month < 2 || (month === 2 && day < 4);
+      }
+      function honmeiOf(year, month, day) {
+        var y = beforeRisshun(month, day) ? year - 1 : year;
+        var s = 0, n = y;
+        while (n > 0) { s += n % 10; n = Math.floor(n / 10); }
+        while (s > 9) { s = Math.floor(s / 10) + (s % 10); }
+        var v = 11 - s;
+        if (v > 9) v -= 9;
+        return v;
+      }
+      function getsumeiOf(honmei, branch) {
+        var start = (honmei % 3 === 1) ? 8 : (honmei % 3 === 2) ? 2 : 5; // 寅月の月命星
+        var offset = (branch - 2 + 12) % 12;
+        var v = start - offset;
+        while (v < 1) v += 9;
+        return v;
+      }
+      function julianDayNumber(y, m, d) {
+        var a = Math.floor((14 - m) / 12);
+        var yy = y + 4800 - a;
+        var mm = m + 12 * a - 3;
+        return d + Math.floor((153 * mm + 2) / 5) + 365 * yy + Math.floor(yy / 4) - Math.floor(yy / 100) + Math.floor(yy / 400) - 32045;
+      }
+      function chartOf(year, month, day) {
+        var branch = setsuBranch(month, day);
+        var honmei = honmeiOf(year, month, day);
+        var getsumei = getsumeiOf(honmei, branch);
+        var yYear = beforeRisshun(month, day) ? year - 1 : year;
+        var yIdx = ((yYear - 4) % 60 + 60) % 60;
+        var yearPillar = STEMS[yIdx % 10] + BRANCHES[yIdx % 12];
+        var monthStemStart = { 0: 2, 5: 2, 1: 4, 6: 4, 2: 6, 7: 6, 3: 8, 8: 8, 4: 0, 9: 0 }[yIdx % 10];
+        var monthPillar = STEMS[(monthStemStart + (branch - 2 + 12) % 12) % 10] + BRANCHES[branch];
+        var dIdx = ((julianDayNumber(year, month, day) + 49) % 60 + 60) % 60;
+        var dayPillar = STEMS[dIdx % 10] + BRANCHES[dIdx % 12];
+        return {
+          zodiac: zodiacOf(month, day),
+          honmei: STAR_NAMES[honmei],
+          getsumei: STAR_NAMES[getsumei],
+          yearPillar: yearPillar,
+          monthPillar: monthPillar,
+          dayPillar: dayPillar
+        };
+      }
+
+      function scorePerson(me, p) {
+        var parts = [];
+        var total = 0;
+        // 日柱 40 / 天干のみ12 / 地支のみ8
+        var dayPts = 0, dayNote = "不一致";
+        if (me.dayPillar === p[8]) { dayPts = 40; dayNote = "日柱が一致"; }
+        else if (me.dayPillar[0] === p[8][0]) { dayPts = 12; dayNote = "天干（" + p[8][0] + "）が一致"; }
+        else if (me.dayPillar[1] === p[8][1]) { dayPts = 8; dayNote = "地支（" + p[8][1] + "）が一致"; }
+        parts.push({ label: "日柱", mine: me.dayPillar, theirs: p[8], pts: dayPts, note: dayNote });
+        total += dayPts;
+        // 本命星 25
+        var honPts = me.honmei === p[4] ? 25 : 0;
+        parts.push({ label: "本命星", mine: me.honmei, theirs: p[4], pts: honPts, note: honPts ? "一致" : "不一致" });
+        total += honPts;
+        // 星座 10
+        var zodPts = me.zodiac === p[3] ? 10 : 0;
+        parts.push({ label: "星座", mine: me.zodiac, theirs: p[3], pts: zodPts, note: zodPts ? "一致" : "不一致" });
+        total += zodPts;
+        // 月柱 8 / 地支のみ4
+        var monPts = 0, monNote = "不一致";
+        if (me.monthPillar === p[7]) { monPts = 8; monNote = "月柱が一致"; }
+        else if (me.monthPillar[1] === p[7][1]) { monPts = 4; monNote = "地支（" + p[7][1] + "）が一致"; }
+        parts.push({ label: "月柱", mine: me.monthPillar, theirs: p[7], pts: monPts, note: monNote });
+        total += monPts;
+        // 月命星 5
+        var getPts = me.getsumei === p[5] ? 5 : 0;
+        parts.push({ label: "月命星", mine: me.getsumei, theirs: p[5], pts: getPts, note: getPts ? "一致" : "不一致" });
+        total += getPts;
+        // 年柱 5
+        var yrPts = me.yearPillar === p[6] ? 5 : 0;
+        parts.push({ label: "年柱", mine: me.yearPillar, theirs: p[6], pts: yrPts, note: yrPts ? "一致" : "不一致" });
+        total += yrPts;
+        // レア枠 -12
+        if (p[9]) {
+          parts.push({ label: "レア枠", mine: "—", theirs: "超有名人", pts: -12, note: "レア調整" });
+          total -= 12;
+        }
+        return { person: p, total: total, parts: parts, dayPts: dayPts, honPts: honPts, zodPts: zodPts };
+      }
+
+      function esc(s) {
+        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      }
+      function breakdownTable(r) {
+        var rows = r.parts.map(function (part) {
+          var hit = part.pts > 0;
+          var mark = hit ? '<span class="hit-mark">◎</span> ' : "";
+          var ptsText = part.pts > 0 ? "+" + part.pts : String(part.pts);
+          return "<tr class=\"" + (hit ? "hit" : "miss") + "\"><th>" + part.label + "</th>" +
+            "<td>" + mark + esc(part.note) + "（あなた " + esc(part.mine) + " ／ " + esc(r.person[0]) + " " + esc(part.theirs) + "）</td>" +
+            "<td class=\"pts\">" + ptsText + "点</td></tr>";
+        }).join("");
+        return '<table class="breakdown"><tbody>' + rows + "</tbody></table>";
+      }
+      function matchChips(r) {
+        var chips = r.parts.filter(function (part) { return part.pts !== 0; }).map(function (part) {
+          var cls = part.label === "レア枠" ? "chip rare-chip" : "chip";
+          var ptsText = part.pts > 0 ? "+" + part.pts : String(part.pts);
+          return '<span class="' + cls + '">' + part.label + " " + ptsText + "点</span>";
+        }).join("");
+        return chips || '<span class="chip">一致なし</span>';
+      }
+
+      function diagnose(year, month, day) {
+        var me = chartOf(year, month, day);
+        var ranked = PEOPLE.map(function (p, i) {
+          var r = scorePerson(me, p);
+          r.index = i;
+          return r;
+        }).sort(function (a, b) {
+          return b.total - a.total || b.dayPts - a.dayPts || b.honPts - a.honPts || b.zodPts - a.zodPts || a.index - b.index;
+        });
+
+        document.getElementById("my-chart").innerHTML =
+          '<span class="chip"><span>星座</span><b>' + me.zodiac + "</b></span>" +
+          '<span class="chip"><span>本命星</span><b>' + me.honmei + "</b></span>" +
+          '<span class="chip"><span>月命星</span><b>' + me.getsumei + "</b></span>" +
+          '<span class="chip"><span>年柱</span><b>' + me.yearPillar + "</b></span>" +
+          '<span class="chip"><span>月柱</span><b>' + me.monthPillar + "</b></span>" +
+          '<span class="chip"><span>日柱</span><b>' + me.dayPillar + "</b></span>";
+
+        var w = ranked[0];
+        var tie = ranked.length > 1 && ranked[1].total === w.total;
+        document.getElementById("winner").innerHTML =
+          (w.person[9] ? '<div><span class="rare-badge">レアタイプ</span></div>' : "") +
+          '<p class="rank-label">第 1 位</p>' +
+          '<h2 class="winner-name serif">' + esc(w.person[0]) + "</h2>" +
+          '<p class="winner-type">あなたは<b>' + esc(w.person[0]) + "タイプ</b>！</p>" +
+          '<p class="score">一致度 <b>' + w.total + "</b> 点 ／ 93点</p>" +
+          '<p class="meta">' + esc(w.person[1]) + " ・ " + esc(w.person[2]) + "生まれ</p>" +
+          (tie ? '<p class="tie-note">2位と同点です。日柱・本命星・星座の一致を優先して1位にしています。</p>' : "") +
+          breakdownTable(w);
+
+        document.getElementById("runners").innerHTML = ranked.slice(1, 3).map(function (r, i) {
+          return '<section class="card runner">' +
+            (r.person[9] ? '<div><span class="rare-badge">レアタイプ</span></div>' : "") +
+            '<p class="rank-label">第 ' + (i + 2) + " 位</p>" +
+            '<h3 class="runner-name serif">' + esc(r.person[0]) + "タイプ</h3>" +
+            '<p class="score">一致度 <b>' + r.total + "</b> 点 ／ 93点</p>" +
+            '<p class="meta">' + esc(r.person[1]) + " ・ " + esc(r.person[2]) + "生まれ</p>" +
+            '<div class="match-chips">' + matchChips(r) + "</div>" +
+            "</section>";
+        }).join("");
+
+        var result = document.getElementById("result");
+        result.classList.remove("show");
+        void result.offsetWidth;
+        result.classList.add("show");
+        result.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+
+      var monthSel = document.getElementById("month");
+      var daySel = document.getElementById("day");
+      for (var m = 1; m <= 12; m++) monthSel.innerHTML += '<option value="' + m + '">' + m + "</option>";
+      for (var d = 1; d <= 31; d++) daySel.innerHTML += '<option value="' + d + '">' + d + "</option>";
+
+      function showError(msg) {
+        var el = document.getElementById("error");
+        el.textContent = msg;
+        el.classList.toggle("show", !!msg);
+      }
+      document.getElementById("diagnose").addEventListener("click", function () {
+        var year = parseInt(document.getElementById("year").value, 10);
+        var month = parseInt(monthSel.value, 10);
+        var day = parseInt(daySel.value, 10);
+        if (!year || year < 1000 || year > 2100) {
+          showError("生まれた年を西暦で入れてください（例：1990）。");
+          return;
+        }
+        var dt = new Date(Date.UTC(year, month - 1, day));
+        if (dt.getUTCFullYear() !== year || dt.getUTCMonth() !== month - 1 || dt.getUTCDate() !== day) {
+          showError(year + "年" + month + "月" + day + "日は存在しない日付です。日を確認してください。");
+          return;
+        }
+        showError("");
+        diagnose(year, month, day);
+      });
+      document.getElementById("random").addEventListener("click", function () {
+        var year = 1950 + Math.floor(Math.random() * 61);
+        var month = 1 + Math.floor(Math.random() * 12);
+        var day = 1 + Math.floor(Math.random() * 28);
+        document.getElementById("year").value = year;
+        monthSel.value = month;
+        daySel.value = day;
+        showError("");
+        diagnose(year, month, day);
+      });
+
+      // ===== 相性診断（会員限定コンテンツの試作品） =====
+      // 相手の歴史人物553人: [名前, 時代, 生年月日(和暦), 生年月日(グレゴリオ暦), 星座, 本命星, 月命星, 年柱, 月柱, 日柱, 年月日確定か(1/0), 本命星の注記, 年柱の注記]
+      // 年月日が確定していない188人は星座・月命星・月柱・日柱が空欄（不明）で、本命星と年柱だけの簡易診断になる。
+      var COMPAT_DATA = [
+        ["平将門","平安","延喜3年頃（月日不明）","903年頃（対応年、月日不明）","","八白土星","","癸亥","","",0,"八白土星（推定）","癸亥（推定）"],
+        ["紫式部","平安","天延元年頃（月日不明）","973年頃（対応年、月日不明）","","一白水星","","癸酉","","",0,"一白水星（推定）","癸酉（推定）"],
+        ["清少納言","平安","康保3年頃（月日不明）","966年頃（対応年、月日不明）","","八白土星","","丙寅","","",0,"八白土星（推定）","丙寅（推定）"],
+        ["和泉式部","平安","貞元元年頃または天元元年頃（月日不明）","976年頃または978年頃（対応年、月日不明）","","七赤金星","","丙子","","",0,"七赤金星（推定）","丙子（推定）"],
+        ["赤染衛門","平安","天徳・応和年間頃（月日不明）","957～964年頃（対応年、月日不明）","","一白水星","","甲子","","",0,"一白水星（推定）","甲子（推定）"],
+        ["藤原道長","平安","康保3年（月日不明）","966年（対応年、月日不明）","","八白土星","","丙寅","","",0,"八白土星（月日不明）","丙寅（月日不明）"],
+        ["藤原頼通","平安","正暦3年1月（日不明）","992年2月中旬～3月上旬頃（旧暦正月中、日不明）","","九紫火星","","壬辰","","",0,"九紫火星（立春前後の可能性）","壬辰（立春前後の可能性）"],
+        ["藤原彰子","平安","永延2年（月日不明）","988年（対応年、月日不明）","","四緑木星","","戊子","","",0,"四緑木星（月日不明）","戊子（月日不明）"],
+        ["藤原定子","平安","貞元元年（月日不明）","976年（対応年、月日不明）","","七赤金星","","丙子","","",0,"七赤金星（月日不明）","丙子（月日不明）"],
+        ["一条天皇","平安","天元3年6月1日","980年7月20日","かに座","三碧木星","九紫火星","庚辰","癸未","壬申",1,"三碧木星","庚辰"],
+        ["安倍晴明","平安","延喜21年1月11日と伝わる","921年2月26日頃","","八白土星","","辛巳","","",0,"八白土星（推定）","辛巳（推定）"],
+        ["源頼光","平安","天暦2年（月日不明）","948年（対応年、月日不明）","","八白土星","","戊申","","",0,"八白土星（推定）","戊申（推定）"],
+        ["源義家","平安","長暦3年頃（月日不明）","1039年頃（対応年、月日不明）","","七赤金星","","己卯","","",0,"七赤金星（推定）","己卯（推定）"],
+        ["源頼義","平安","永延2年（月日不明）","988年（対応年、月日不明）","","四緑木星","","戊子","","",0,"四緑木星（月日不明）","戊子（月日不明）"],
+        ["安倍貞任","平安","寛仁3年または長元2年頃（月日不明）","1019年または1029年頃（対応年、月日不明）","","九紫火星","","己未","","",0,"九紫火星（推定）","己未（推定）"],
+        ["藤原清衡","平安","天喜4年（月日不明）","1056年（対応年、月日不明）","","八白土星","","丙申","","",0,"八白土星（月日不明）","丙申（月日不明）"],
+        ["藤原基衡","平安","長治2年頃（月日不明）","1105年頃（対応年、月日不明）","","四緑木星","","乙酉","","",0,"四緑木星（推定）","乙酉（推定）"],
+        ["藤原秀衡","平安","保安3年頃（月日不明）","1122年頃（対応年、月日不明）","","五黄土星","","壬寅","","",0,"五黄土星（推定）","壬寅（推定）"],
+        ["藤原泰衡","平安","久寿2年頃（月日不明）","1155年頃（対応年、月日不明）","","八白土星","","乙亥","","",0,"八白土星（推定）","乙亥（推定）"],
+        ["白河法皇","平安","天喜元年6月19日","1053年7月13日","かに座","二黒土星","六白金星","癸巳","己未","丁亥",1,"二黒土星","癸巳"],
+        ["鳥羽法皇","平安","康和5年1月16日","1103年3月3日","うお座","六白金星","五黄土星","癸未","甲寅","丙申",1,"六白金星","癸未"],
+        ["崇徳上皇","平安","元永2年5月28日","1119年7月14日","かに座","八白土星","六白金星","己亥","辛未","癸酉",1,"八白土星","己亥"],
+        ["後白河法皇","平安","大治2年9月11日","1127年10月25日","さそり座","九紫火星","六白金星","丁未","庚戌","戊戌",1,"九紫火星","丁未"],
+        ["平忠盛","平安","永長元年（月日不明）","1096年（対応年、月日不明）","","四緑木星","","丙子","","",0,"四緑木星（月日不明）","丙子（月日不明）"],
+        ["平清盛","平安","永久6年1月18日","1118年2月17日","みずがめ座","九紫火星","五黄土星","戊戌","甲寅","辛丑",1,"九紫火星","戊戌"],
+        ["平重盛","平安","保延4年（月日不明）","1138年（対応年、月日不明）","","七赤金星","","戊午","","",0,"七赤金星（月日不明）","戊午（月日不明）"],
+        ["平宗盛","平安","久安3年（月日不明）","1147年（対応年、月日不明）","","七赤金星","","丁卯","","",0,"七赤金星（月日不明）","丁卯（月日不明）"],
+        ["平知盛","平安","仁平2年（月日不明）","1152年（対応年、月日不明）","","二黒土星","","壬申","","",0,"二黒土星（月日不明）","壬申（月日不明）"],
+        ["平敦盛","平安","嘉応元年（月日不明）","1169年（対応年、月日不明）","","三碧木星","","己丑","","",0,"三碧木星（月日不明）","己丑（月日不明）"],
+        ["平時子","平安","大治元年（月日不明）","1126年（対応年、月日不明）","","一白水星","","丙午","","",0,"一白水星（月日不明）","丙午（月日不明）"],
+        ["平徳子","平安","久寿2年（月日不明）","1155年（対応年、月日不明）","","八白土星","","乙亥","","",0,"八白土星（月日不明）","乙亥（月日不明）"],
+        ["源為朝","平安","保延5年（月日不明）","1139年（対応年、月日不明）","","六白金星","","己未","","",0,"六白金星（月日不明）","己未（月日不明）"],
+        ["源義朝","平安","保安4年（月日不明）","1123年（対応年、月日不明）","","四緑木星","","癸卯","","",0,"四緑木星（月日不明）","癸卯（月日不明）"],
+        ["木曽義仲","平安","久寿元年（月日不明）","1154年（対応年、月日不明）","","九紫火星","","甲戌","","",0,"九紫火星（月日不明）","甲戌（月日不明）"],
+        ["源義経","平安","平治元年2月2日と伝わる","1159年4月6日頃","","四緑木星","","己卯","","",0,"四緑木星（推定）","己卯（推定）"],
+        ["源範頼","平安","久安6年頃（月日不明）","1150年頃（対応年、月日不明）","","四緑木星","","庚午","","",0,"四緑木星（推定）","庚午（推定）"],
+        ["西行","平安","元永元年（月日不明）","1118年（対応年、月日不明）","","九紫火星","","戊戌","","",0,"九紫火星（月日不明）","戊戌（月日不明）"],
+        ["鴨長明","平安","久寿2年頃（月日不明）","1155年頃（対応年、月日不明）","","八白土星","","乙亥","","",0,"八白土星（推定）","乙亥（推定）"],
+        ["源頼朝","鎌倉","久安3年4月8日","1147年5月16日","おうし座","七赤金星","五黄土星","丁卯","乙巳","辛丑",1,"七赤金星","丁卯"],
+        ["北条政子","鎌倉","保元2年（月日不明）","1157年（月日不明）","","六白金星","","丁丑","","",0,"六白金星（月日不明）","丁丑（月日不明）"],
+        ["北条時政","鎌倉","保延4年（月日不明）","1138年（月日不明）","","七赤金星","","戊午","","",0,"七赤金星（月日不明）","戊午（月日不明）"],
+        ["北条義時","鎌倉","長寛元年（応保3年、月日不明）","1163年（月日不明）","","九紫火星","","癸未","","",0,"九紫火星（月日不明）","癸未（月日不明）"],
+        ["北条泰時","鎌倉","寿永2年（月日不明）","1183年（月日不明）","","七赤金星","","癸卯","","",0,"七赤金星（月日不明）","癸卯（月日不明）"],
+        ["北条時頼","鎌倉","嘉禄3年5月14日","1227年7月6日","かに座","八白土星","七赤金星","丁亥","丙午","壬辰",1,"八白土星","丁亥"],
+        ["北条時宗","鎌倉","建長3年5月15日","1251年6月12日","ふたご座","二黒土星","七赤金星","辛亥","甲午","甲戌",1,"二黒土星","辛亥"],
+        ["北条貞時","鎌倉","文永8年12月12日","1272年1月21日","みずがめ座","九紫火星","三碧木星","辛未","辛丑","壬寅",1,"九紫火星（立春前・前年基準）","辛未"],
+        ["北条高時","鎌倉","嘉元元年12月2日","1304年1月17日","やぎ座","四緑木星","六白金星","癸卯","乙丑","乙酉",1,"四緑木星（立春前・前年基準）","癸卯"],
+        ["源頼家","鎌倉","寿永元年8月12日","1182年9月18日","おとめ座","八白土星","四緑木星","壬寅","己酉","庚戌",1,"八白土星","壬寅"],
+        ["源実朝","鎌倉","建久3年8月9日","1192年9月24日","てんびん座","七赤金星","一白水星","壬子","己酉","己酉",1,"七赤金星","壬子"],
+        ["梶原景時","鎌倉","保延6年頃（月日不明）","1140年頃（月日不明）","","五黄土星","","庚申","","",0,"五黄土星（推定）","庚申（推定）"],
+        ["畠山重忠","鎌倉","長寛2年（月日不明）","1164年（月日不明）","","八白土星","","甲申","","",0,"八白土星（月日不明）","甲申（月日不明）"],
+        ["和田義盛","鎌倉","久安3年（月日不明）","1147年（月日不明）","","七赤金星","","丁卯","","",0,"七赤金星（月日不明）","丁卯（月日不明）"],
+        ["三浦義村","鎌倉","仁安3年頃（月日不明）","1168年頃（月日不明）","","四緑木星","","戊子","","",0,"四緑木星（推定）","戊子（推定）"],
+        ["大江広元","鎌倉","久安4年（月日不明）","1148年（月日不明）","","六白金星","","戊辰","","",0,"六白金星（月日不明）","戊辰（月日不明）"],
+        ["阿野全成","鎌倉","仁平3年（月日不明）","1153年（月日不明）","","一白水星","","癸酉","","",0,"一白水星（月日不明）","癸酉（月日不明）"],
+        ["後鳥羽上皇","鎌倉","治承4年7月14日","1180年8月13日","しし座","一白水星","二黒土星","庚子","甲申","甲子",1,"一白水星","庚子"],
+        ["藤原定家","鎌倉","応保2年（月日不明）","1162年（月日不明）","","一白水星","","壬午","","",0,"一白水星（月日不明）","壬午（月日不明）"],
+        ["法然","鎌倉","長承2年4月7日","1133年5月20日","おうし座","三碧木星","二黒土星","癸丑","丁巳","壬辰",1,"三碧木星","癸丑"],
+        ["親鸞","鎌倉","承安3年4月1日","1173年5月21日","ふたご座","八白土星","八白土星","癸巳","丁巳","癸亥",1,"八白土星","癸巳"],
+        ["栄西","鎌倉","永治元年（保延7年）4月20日","1141年6月3日","ふたご座","四緑木星","五黄土星","辛酉","癸巳","戊子",1,"四緑木星","辛酉"],
+        ["道元","鎌倉","正治2年1月2日","1200年1月26日","みずがめ座","九紫火星","三碧木星","己未","丁丑","己丑",1,"九紫火星（立春前・前年基準）","己未"],
+        ["日蓮","鎌倉","承久4年（貞応元年）2月16日","1222年4月6日","おひつじ座","四緑木星","六白金星","壬午","甲辰","乙未",1,"四緑木星","壬午"],
+        ["一遍","鎌倉","延応元年2月15日","1239年3月28日","おひつじ座","五黄土星","一白水星","己亥","丁卯","乙卯",1,"五黄土星","己亥"],
+        ["竹崎季長","鎌倉","寛元4年頃（月日不明）","1246年頃（月日不明）","","七赤金星","","丙午","","",0,"七赤金星（推定）","丙午（推定）"],
+        ["後醍醐天皇","南北朝・室町","正応元年11月2日","1288年12月3日","いて座","一白水星","八白土星","戊子","癸亥","癸未",1,"一白水星","戊子"],
+        ["足利尊氏","南北朝・室町","嘉元3年7月27日","1305年8月26日","おとめ座","二黒土星","五黄土星","乙巳","甲申","壬申",1,"二黒土星","乙巳"],
+        ["足利直義","南北朝・室町","徳治2年（月日不明）","1307年（月日不明）","","九紫火星","","丁未","","",0,"九紫火星（推定）","丁未（推定）"],
+        ["新田義貞","南北朝・室町","正安3年頃（月日不明）","1301年頃（月日不明）","","六白金星","","辛丑","","",0,"六白金星（推定）","辛丑（推定）"],
+        ["北畠顕家","南北朝・室町","文保2年3月2日","1318年4月11日","おひつじ座","七赤金星","六白金星","戊午","丙辰","癸亥",1,"七赤金星","戊午"],
+        ["北畠親房","南北朝・室町","正応6年1月（日は13日説・29日説）","1293年2月27日頃〜3月15日（日付異説による）","","五黄土星","","癸巳","","",0,"五黄土星（月日不明）","癸巳（月日不明）"],
+        ["佐々木道誉","南北朝・室町","永仁4年（月日不明）","1296年（月日不明）","","二黒土星","","丙申","","",0,"二黒土星（推定）","丙申（推定）"],
+        ["足利義満","南北朝・室町","延文3年（南朝正平13年）8月22日","1358年10月3日","てんびん座","三碧木星","七赤金星","戊戌","辛酉","戊子",1,"三碧木星","戊戌"],
+        ["足利義持","南北朝・室町","至徳3年（北朝）／元中3年（南朝）2月12日","1386年3月20日","うお座","二黒土星","一白水星","丙寅","辛卯","戊戌",1,"二黒土星","丙寅"],
+        ["足利義教","南北朝・室町","応永元年（明徳5年）6月13日","1394年7月19日","かに座","三碧木星","九紫火星","甲戌","辛未","辛巳",1,"三碧木星","甲戌"],
+        ["足利義政","南北朝・室町","永享8年1月2日","1436年1月29日","みずがめ座","七赤金星","六白金星","乙卯","己丑","己巳",1,"七赤金星（立春前・前年基準）","乙卯"],
+        ["日野富子","南北朝・室町","永享12年（月日不明）","1440年（月日不明）","","二黒土星","","庚申","","",0,"二黒土星（月日不明）","庚申（月日不明）"],
+        ["細川勝元","南北朝・室町","永享2年（月日不明）","1430年（月日不明）","","三碧木星","","庚戌","","",0,"三碧木星（月日不明）","庚戌（月日不明）"],
+        ["山名宗全","南北朝・室町","応永11年5月29日","1404年7月15日","かに座","二黒土星","六白金星","甲申","辛未","己巳",1,"二黒土星","甲申"],
+        ["世阿弥","南北朝・室町","貞治2年（南朝正平18年）頃（月日不明）","1363年頃（月日不明）","","七赤金星","","癸卯","","",0,"七赤金星（推定）","癸卯（推定）"],
+        ["観阿弥","南北朝・室町","正慶2年（南朝元弘3年、月日不明）","1333年（月日不明）","","一白水星","","癸酉","","",0,"一白水星（月日不明）","癸酉（月日不明）"],
+        ["一休宗純","南北朝・室町","明徳5年（応永元年）1月1日","1394年2月9日","みずがめ座","三碧木星","五黄土星","甲戌","丙寅","辛丑",1,"三碧木星","甲戌"],
+        ["雪舟","南北朝・室町","応永27年（月日不明）","1420年（月日不明）","","四緑木星","","庚子","","",0,"四緑木星（月日不明）","庚子（月日不明）"],
+        ["蓮如","南北朝・室町","応永22年2月25日","1415年4月13日","おひつじ座","九紫火星","三碧木星","乙未","庚辰","癸巳",1,"九紫火星","乙未"],
+        ["今川了俊","南北朝・室町","嘉暦元年（月日不明）","1326年（月日不明）","","八白土星","","丙寅","","",0,"八白土星（推定）","丙寅（推定）"],
+        ["尚巴志","南北朝・室町","洪武5年（明年号、日本では応安5年／文中元年、月日不明）","1372年（月日不明）","","七赤金星","","壬子","","",0,"七赤金星（月日不明）","壬子（月日不明）"],
+        ["尚真","南北朝・室町","成化元年（明年号、日本では寛正6年、月日不明）","1465年（月日不明）","","四緑木星","","乙酉","","",0,"四緑木星（月日不明）","乙酉（月日不明）"],
+        ["織田信長","戦国・安土桃山","天文3年5月12日","1534年7月3日","かに座","七赤金星","四緑木星","甲午","庚午","戊寅",1,"七赤金星","甲午"],
+        ["豊臣秀吉","戦国・安土桃山","天文6年2月6日","1537年3月27日","おひつじ座","四緑木星","七赤金星","丁酉","癸卯","丙辰",1,"四緑木星","丁酉"],
+        ["豊臣秀長","戦国・安土桃山","天文9年（月日不明）","1540年（月日不明）","","一白水星","","庚子","","",0,"一白水星（月日不明）","庚子（月日不明）"],
+        ["斎藤道三","戦国・安土桃山","明応3年頃（月日不明）","1494年頃（月日不明）","","二黒土星","","甲寅","","",0,"二黒土星（推定）","甲寅（推定）"],
+        ["黒田官兵衛","戦国・安土桃山","天文15年11月29日","1547年1月1日","やぎ座","四緑木星","七赤金星","丙午","庚子","癸未",1,"四緑木星（立春前・前年基準）","丙午"],
+        ["前田利家","戦国・安土桃山","天文7年12月25日","1539年1月25日","みずがめ座","三碧木星","三碧木星","戊戌","乙丑","乙丑",1,"三碧木星（立春前・前年基準）","戊戌"],
+        ["まつ（芳春院）","戦国・安土桃山","天文16年7月9日","1547年8月4日","しし座","三碧木星","九紫火星","丁未","丁未","戊午",1,"三碧木星","丁未"],
+        ["ねね（高台院）","戦国・安土桃山","天文18年頃（月日不明）","1549年頃（月日不明）","","一白水星","","己酉","","",0,"一白水星（推定）","己酉（推定）"],
+        ["山内一豊","戦国・安土桃山","天文14年頃（月日不明）","1545年頃（月日不明）","","五黄土星","","乙巳","","",0,"五黄土星（推定）","乙巳（推定）"],
+        ["千代（見性院）","戦国・安土桃山","弘治3年頃（月日不明）","1557年頃（月日不明）","","二黒土星","","丁巳","","",0,"二黒土星（推定）","丁巳（推定）"],
+        ["柴田勝家","戦国・安土桃山","大永2年頃（月日不明）","1522年頃（月日不明）","","一白水星","","壬午","","",0,"一白水星（推定）","壬午（推定）"],
+        ["丹羽長秀","戦国・安土桃山","天文4年9月20日","1535年10月26日","さそり座","六白金星","六白金星","乙未","丙戌","戊寅",1,"六白金星","乙未"],
+        ["滝川一益","戦国・安土桃山","大永5年（月日不明）","1525年（月日不明）","","七赤金星","","乙酉","","",0,"七赤金星（月日不明）","乙酉（月日不明）"],
+        ["池田恒興","戦国・安土桃山","天文5年（月日不明）","1536年（月日不明）","","五黄土星","","丙申","","",0,"五黄土星（月日不明）","丙申（月日不明）"],
+        ["森蘭丸","戦国・安土桃山","永禄8年（月日不明）","1565年（月日不明）","","三碧木星","","乙丑","","",0,"三碧木星（月日不明）","乙丑（月日不明）"],
+        ["織田信忠","戦国・安土桃山","弘治3年（月日不明）","1557年（月日不明）","","二黒土星","","丁巳","","",0,"二黒土星（月日不明）","丁巳（月日不明）"],
+        ["織田信雄","戦国・安土桃山","永禄元年3月（日不明）","1558年（旧暦3月、日不明）","","一白水星","","戊午","","",0,"一白水星（月日不明）","戊午（月日不明）"],
+        ["織田信孝","戦国・安土桃山","永禄元年（月日不明）","1558年（月日不明）","","一白水星","","戊午","","",0,"一白水星（月日不明）","戊午（月日不明）"],
+        ["竹中半兵衛","戦国・安土桃山","天文13年（月日不明）","1544年（月日不明）","","六白金星","","甲辰","","",0,"六白金星（月日不明）","甲辰（月日不明）"],
+        ["蜂須賀小六","戦国・安土桃山","大永6年（月日不明）","1526年（月日不明）","","六白金星","","丙戌","","",0,"六白金星（月日不明）","丙戌（月日不明）"],
+        ["堀秀政","戦国・安土桃山","天文22年（月日不明）","1553年（月日不明）","","六白金星","","癸丑","","",0,"六白金星（月日不明）","癸丑（月日不明）"],
+        ["蒲生氏郷","戦国・安土桃山","弘治2年（月日不明）","1556年（月日不明）","","三碧木星","","丙辰","","",0,"三碧木星（月日不明）","丙辰（月日不明）"],
+        ["細川藤孝","戦国・安土桃山","天文3年4月22日","1534年6月13日","ふたご座","七赤金星","四緑木星","甲午","庚午","戊午",1,"七赤金星","甲午"],
+        ["細川忠興","戦国・安土桃山","永禄6年11月13日","1563年12月8日","いて座","五黄土星","一白水星","癸亥","甲子","戊子",1,"五黄土星","癸亥"],
+        ["細川ガラシャ","戦国・安土桃山","永禄6年（月日不明）","1563年（月日不明）","","五黄土星","","癸亥","","",0,"五黄土星（月日不明）","癸亥（月日不明）"],
+        ["石田三成","戦国・安土桃山","永禄3年（月日不明）","1560年（月日不明）","","八白土星","","庚申","","",0,"八白土星（月日不明）","庚申（月日不明）"],
+        ["大谷吉継","戦国・安土桃山","永禄2年（月日不明）","1559年（月日不明）","","九紫火星","","己未","","",0,"九紫火星（月日不明）","己未（月日不明）"],
+        ["加藤清正","戦国・安土桃山","永禄5年6月24日","1562年8月4日","しし座","六白金星","九紫火星","壬戌","丁未","丁丑",1,"六白金星","壬戌"],
+        ["福島正則","戦国・安土桃山","永禄4年頃（月日不明）","1561年頃（月日不明）","","七赤金星","","辛酉","","",0,"七赤金星（推定）","辛酉（推定）"],
+        ["脇坂安治","戦国・安土桃山","天文23年（月日不明）","1554年（月日不明）","","五黄土星","","甲寅","","",0,"五黄土星（月日不明）","甲寅（月日不明）"],
+        ["小西行長","戦国・安土桃山","永禄元年頃（月日不明）","1558年頃（月日不明）","","一白水星","","戊午","","",0,"一白水星（推定）","戊午（推定）"],
+        ["黒田長政","戦国・安土桃山","永禄11年12月3日","1568年12月31日","やぎ座","九紫火星","四緑木星","戊辰","甲子","戊寅",1,"九紫火星","戊辰"],
+        ["宇喜多直家","戦国・安土桃山","享禄2年（月日不明）","1529年（月日不明）","","三碧木星","","己丑","","",0,"三碧木星（月日不明）","己丑（月日不明）"],
+        ["宇喜多秀家","戦国・安土桃山","元亀3年（月日不明）","1572年（月日不明）","","五黄土星","","壬申","","",0,"五黄土星（月日不明）","壬申（月日不明）"],
+        ["小早川秀秋","戦国・安土桃山","天正10年（月日不明）","1582年（月日不明）","","四緑木星","","壬午","","",0,"四緑木星（月日不明）","壬午（月日不明）"],
+        ["豊臣秀次","戦国・安土桃山","永禄11年（月日不明）","1568年（月日不明）","","九紫火星","","戊辰","","",0,"九紫火星（月日不明）","戊辰（月日不明）"],
+        ["豊臣秀頼","戦国・安土桃山","文禄2年8月3日","1593年8月29日","おとめ座","二黒土星","五黄土星","癸巳","庚申","乙酉",1,"二黒土星","癸巳"],
+        ["前田利長","戦国・安土桃山","永禄5年1月12日","1562年2月25日","うお座","六白金星","五黄土星","壬戌","壬寅","丁酉",1,"六白金星","壬戌"],
+        ["高山右近","戦国・安土桃山","天文21年（月日不明）","1552年（月日不明）","","七赤金星","","壬子","","",0,"七赤金星（月日不明）","壬子（月日不明）"],
+        ["武田信玄","戦国・安土桃山","大永元年11月3日","1521年12月11日","いて座","二黒土星","一白水星","辛巳","庚子","辛亥",1,"二黒土星","辛巳"],
+        ["上杉謙信","戦国・安土桃山","享禄3年1月21日","1530年2月28日","うお座","二黒土星","二黒土星","庚寅","戊寅","壬子",1,"二黒土星","庚寅"],
+        ["山本勘助","戦国・安土桃山","明応2年頃（月日不明）","1493年頃（月日不明）","","三碧木星","","癸丑","","",0,"三碧木星（推定）","癸丑（推定）"],
+        ["直江兼続","戦国・安土桃山","永禄3年（月日不明）","1560年（月日不明）","","八白土星","","庚申","","",0,"八白土星（月日不明）","庚申（月日不明）"],
+        ["毛利元就","戦国・安土桃山","明応6年3月14日","1497年4月25日","おうし座","八白土星","九紫火星","丁巳","甲辰","丙辰",1,"八白土星","丁巳"],
+        ["伊達政宗","戦国・安土桃山","永禄10年8月3日","1567年9月15日","おとめ座","一白水星","一白水星","丁卯","己酉","乙酉",1,"一白水星","丁卯"],
+        ["井伊直虎","戦国・安土桃山","天文5年頃（月日不明）","1536年頃（月日不明）","","五黄土星","","丙申","","",0,"五黄土星（推定）","丙申（推定）"],
+        ["真田信繁","戦国・安土桃山","永禄10年頃（月日不明）","1567年頃（月日不明）","","一白水星","","丁卯","","",0,"一白水星（推定）","丁卯（推定）"],
+        ["徳川家康","戦国・安土桃山","天文11年12月26日","1543年2月10日","みずがめ座","七赤金星","八白土星","癸卯","甲寅","壬寅",1,"七赤金星","癸卯"],
+        ["武田信虎","戦国・安土桃山","明応3年（月日不明）","1494年（月日不明）","","二黒土星","","甲寅","","",0,"二黒土星（月日不明）","甲寅（月日不明）"],
+        ["武田勝頼","戦国・安土桃山","天文15年（月日不明）","1546年（月日不明）","","四緑木星","","丙午","","",0,"四緑木星（月日不明）","丙午（月日不明）"],
+        ["武田信繁","戦国・安土桃山","大永5年（月日不明）","1525年（月日不明）","","七赤金星","","乙酉","","",0,"七赤金星（月日不明）","乙酉（月日不明）"],
+        ["山県昌景","戦国・安土桃山","享禄2年頃（月日不明）","1529年頃（月日不明）","","三碧木星","","己丑","","",0,"三碧木星（推定）","己丑（推定）"],
+        ["馬場信春","戦国・安土桃山","永正11年頃（月日不明）","1514年頃（月日不明）","","九紫火星","","甲戌","","",0,"九紫火星（推定）","甲戌（推定）"],
+        ["高坂昌信","戦国・安土桃山","大永7年（月日不明）","1527年（月日不明）","","五黄土星","","丁亥","","",0,"五黄土星（月日不明）","丁亥（月日不明）"],
+        ["内藤昌豊","戦国・安土桃山","大永2年（月日不明）","1522年（月日不明）","","一白水星","","壬午","","",0,"一白水星（月日不明）","壬午（月日不明）"],
+        ["上杉景勝","戦国・安土桃山","弘治元年11月27日","1556年1月18日","やぎ座","四緑木星","六白金星","乙卯","己丑","丁亥",1,"四緑木星（立春前・前年基準）","乙卯"],
+        ["上杉景虎","戦国・安土桃山","天文23年頃（月日不明）","1554年頃（月日不明）","","五黄土星","","甲寅","","",0,"五黄土星（推定）","甲寅（推定）"],
+        ["北条早雲","戦国・安土桃山","康正2年頃（月日不明）","1456年頃（月日不明）","","四緑木星","","丙子","","",0,"四緑木星（推定）","丙子（推定）"],
+        ["北条氏綱","戦国・安土桃山","長享元年（月日不明）","1487年（月日不明）","","九紫火星","","丁未","","",0,"九紫火星（月日不明）","丁未（月日不明）"],
+        ["北条氏康","戦国・安土桃山","永正12年（月日不明）","1515年（月日不明）","","八白土星","","乙亥","","",0,"八白土星（月日不明）","乙亥（月日不明）"],
+        ["北条氏政","戦国・安土桃山","天文7年頃（月日不明）","1538年頃（月日不明）","","三碧木星","","戊戌","","",0,"三碧木星（推定）","戊戌（推定）"],
+        ["北条氏直","戦国・安土桃山","永禄5年（月日不明）","1562年（月日不明）","","六白金星","","壬戌","","",0,"六白金星（月日不明）","壬戌（月日不明）"],
+        ["今川義元","戦国・安土桃山","永正16年（月日不明）","1519年（月日不明）","","四緑木星","","己卯","","",0,"四緑木星（月日不明）","己卯（月日不明）"],
+        ["今川氏真","戦国・安土桃山","天文7年（月日不明）","1538年（月日不明）","","三碧木星","","戊戌","","",0,"三碧木星（月日不明）","戊戌（月日不明）"],
+        ["太原雪斎","戦国・安土桃山","明応5年（月日不明）","1496年（月日不明）","","九紫火星","","丙辰","","",0,"九紫火星（月日不明）","丙辰（月日不明）"],
+        ["朝倉義景","戦国・安土桃山","天文2年9月24日","1533年10月22日","てんびん座","八白土星","三碧木星","癸巳","壬戌","甲子",1,"八白土星","癸巳"],
+        ["浅井長政","戦国・安土桃山","天文14年（月日不明）","1545年（月日不明）","","五黄土星","","乙巳","","",0,"五黄土星（月日不明）","乙巳（月日不明）"],
+        ["浅井久政","戦国・安土桃山","大永6年（月日不明）","1526年（月日不明）","","六白金星","","丙戌","","",0,"六白金星（月日不明）","丙戌（月日不明）"],
+        ["足利義輝","戦国・安土桃山","天文5年3月10日","1536年4月10日","おひつじ座","五黄土星","九紫火星","丙申","壬辰","乙丑",1,"五黄土星","丙申"],
+        ["足利義昭","戦国・安土桃山","天文6年11月3日","1537年12月5日","いて座","四緑木星","八白土星","丁酉","辛亥","己巳",1,"四緑木星","丁酉"],
+        ["三好長慶","戦国・安土桃山","大永2年2月13日","1522年3月10日","うお座","一白水星","七赤金星","壬午","癸卯","庚辰",1,"一白水星","壬午"],
+        ["松永久秀","戦国・安土桃山","永正7年（月日不明）","1510年（月日不明。旧暦年次に対応）","","四緑木星","","庚午","","",0,"四緑木星（推定）","庚午（推定）"],
+        ["六角義賢","戦国・安土桃山","大永元年（月日不明）","1521年（月日不明。旧暦年次に対応）","","二黒土星","","辛巳","","",0,"二黒土星（月日不明）","辛巳（月日不明）"],
+        ["尼子経久","戦国・安土桃山","長禄2年11月20日","1458年12月25日","やぎ座","二黒土星","一白水星","戊寅","甲子","乙未",1,"二黒土星","戊寅"],
+        ["山中鹿介","戦国・安土桃山","天文14年8月15日？","1545年9月20日？","","五黄土星","","乙巳","","",0,"五黄土星（推定）","乙巳（推定）"],
+        ["毛利隆元","戦国・安土桃山","大永3年（月日不明）","1523年（月日不明。旧暦年次に対応）","","九紫火星","","癸未","","",0,"九紫火星（月日不明）","癸未（月日不明）"],
+        ["吉川元春","戦国・安土桃山","享禄3年（月日不明）","1530年（月日不明。旧暦年次に対応）","","二黒土星","","庚寅","","",0,"二黒土星（月日不明）","庚寅（月日不明）"],
+        ["小早川隆景","戦国・安土桃山","天文2年（月日不明）","1533年（月日不明。旧暦年次に対応）","","八白土星","","癸巳","","",0,"八白土星（月日不明）","癸巳（月日不明）"],
+        ["毛利輝元","戦国・安土桃山","天文22年1月22日","1553年2月4日","みずがめ座","六白金星","五黄土星","癸丑","甲寅","己丑",1,"六白金星（立春境界）","癸丑（立春境界）"],
+        ["長宗我部元親","戦国・安土桃山","天文8年（月日不明）","1539年（月日不明。旧暦年次に対応）","","二黒土星","","己亥","","",0,"二黒土星（推定）","己亥（推定）"],
+        ["長宗我部信親","戦国・安土桃山","永禄8年（月日不明）","1565年（月日不明。旧暦年次に対応）","","三碧木星","","乙丑","","",0,"三碧木星（月日不明）","乙丑（月日不明）"],
+        ["長宗我部盛親","戦国・安土桃山","天正3年（月日不明）","1575年（月日不明。旧暦年次に対応）","","二黒土星","","乙亥","","",0,"二黒土星（月日不明）","乙亥（月日不明）"],
+        ["大友宗麟","戦国・安土桃山","享禄3年1月3日（異説：同年5月4日）","1530年1月31日（異説：1530年5月30日）","","二黒土星","","庚寅","","",0,"二黒土星（推定）","庚寅（推定）"],
+        ["龍造寺隆信","戦国・安土桃山","享禄2年2月15日","1529年3月24日","おひつじ座","三碧木星","四緑木星","己丑","丁卯","辛未",1,"三碧木星","己丑"],
+        ["鍋島直茂","戦国・安土桃山","天文7年3月13日","1538年4月12日","おひつじ座","三碧木星","三碧木星","戊戌","丙辰","丁丑",1,"三碧木星","戊戌"],
+        ["島津義久","戦国・安土桃山","天文2年2月9日","1533年3月4日","うお座","八白土星","二黒土星","癸巳","甲寅","壬申",1,"八白土星","癸巳"],
+        ["島津義弘","戦国・安土桃山","天文4年7月23日","1535年8月21日","しし座","六白金星","八白土星","乙未","甲申","壬申",1,"六白金星","乙未"],
+        ["島津歳久","戦国・安土桃山","天文6年7月10日","1537年8月15日","しし座","四緑木星","二黒土星","丁酉","戊申","丁丑",1,"四緑木星","丁酉"],
+        ["島津家久","戦国・安土桃山","天文16年（月日不明）","1547年（月日不明。旧暦年次に対応）","","三碧木星","","丁未","","",0,"三碧木星（月日不明）","丁未（月日不明）"],
+        ["立花道雪","戦国・安土桃山","永正10年3月17日","1513年4月22日","おうし座","一白水星","六白金星","癸酉","丙辰","丙子",1,"一白水星","癸酉"],
+        ["立花宗茂","戦国・安土桃山","永禄10年8月18日","1567年9月20日","おとめ座","一白水星","一白水星","丁卯","己酉","庚寅",1,"一白水星","丁卯"],
+        ["高橋紹運","戦国・安土桃山","天文17年9月24日","1548年10月25日","さそり座","二黒土星","三碧木星","戊申","壬戌","丙戌",1,"二黒土星","戊申"],
+        ["真田昌幸","戦国・安土桃山","天文16年？（月日不明）","1547年？（月日不明。旧暦年次に対応）","","三碧木星","","丁未","","",0,"三碧木星（推定）","丁未（推定）"],
+        ["真田信之","戦国・安土桃山","永禄9年（月日不明）","1566年（月日不明。旧暦年次に対応）","","二黒土星","","丙寅","","",0,"二黒土星（月日不明）","丙寅（月日不明）"],
+        ["真田幸隆","戦国・安土桃山","永正10年（月日不明）","1513年（月日不明。旧暦年次に対応）","","一白水星","","癸酉","","",0,"一白水星（月日不明）","癸酉（月日不明）"],
+        ["最上義光","戦国・安土桃山","天文15年1月1日","1546年2月1日","みずがめ座","五黄土星","九紫火星","乙巳","己丑","己酉",1,"五黄土星（立春前・前年基準）","乙巳"],
+        ["伊達輝宗","戦国・安土桃山","天文13年9月（日不明）","1544年（旧暦9月。日不明のためグレゴリオ月日は特定不可）","","六白金星","","甲辰","","",0,"六白金星（月日不明）","甲辰（月日不明）"],
+        ["片倉小十郎","戦国・安土桃山","弘治3年（月日不明）","1557年（月日不明。旧暦年次に対応）","","二黒土星","","丁巳","","",0,"二黒土星（月日不明）","丁巳（月日不明）"],
+        ["伊達成実","戦国・安土桃山","永禄11年（月日不明）","1568年（月日不明。旧暦年次に対応）","","九紫火星","","戊辰","","",0,"九紫火星（月日不明）","戊辰（月日不明）"],
+        ["佐竹義重","戦国・安土桃山","天文16年2月16日","1547年3月7日","うお座","三碧木星","四緑木星","丁未","癸卯","戊子",1,"三碧木星","丁未"],
+        ["佐竹義宣","戦国・安土桃山","元亀元年7月16日","1570年8月17日","しし座","七赤金星","二黒土星","庚午","甲申","壬申",1,"七赤金星","庚午"],
+        ["津軽為信","戦国・安土桃山","天文19年1月1日","1550年1月18日","やぎ座","一白水星","六白金星","己酉","丁丑","丙辰",1,"一白水星（立春前・前年基準）","己酉"],
+        ["本多忠勝","戦国・安土桃山","天文17年2月8日","1548年3月17日","うお座","二黒土星","一白水星","戊申","乙卯","甲辰",1,"二黒土星","戊申"],
+        ["酒井忠次","戦国・安土桃山","大永7年（月日不明）","1527年（月日不明。旧暦年次に対応）","","五黄土星","","丁亥","","",0,"五黄土星（月日不明）","丁亥（月日不明）"],
+        ["井伊直政","戦国・安土桃山","永禄4年2月19日","1561年3月4日","うお座","七赤金星","八白土星","辛酉","庚寅","己亥",1,"七赤金星","辛酉"],
+        ["榊原康政","戦国・安土桃山","天文17年（月日不明）","1548年（月日不明。旧暦年次に対応）","","二黒土星","","戊申","","",0,"二黒土星（月日不明）","戊申（月日不明）"],
+        ["本多正信","戦国・安土桃山","天文7年（月日不明）","1538年（月日不明。旧暦年次に対応）","","三碧木星","","戊戌","","",0,"三碧木星（月日不明）","戊戌（月日不明）"],
+        ["服部半蔵","戦国・安土桃山","天文11年（月日不明）","1542年（月日不明。旧暦年次に対応）","","八白土星","","壬寅","","",0,"八白土星（月日不明）","壬寅（月日不明）"],
+        ["鳥居元忠","戦国・安土桃山","天文8年（月日不明）","1539年（月日不明。旧暦年次に対応）","","二黒土星","","己亥","","",0,"二黒土星（月日不明）","己亥（月日不明）"],
+        ["大久保忠世","戦国・安土桃山","天文元年（月日不明）","1532年（月日不明。旧暦年次に対応）","","九紫火星","","壬辰","","",0,"九紫火星（月日不明）","壬辰（月日不明）"],
+        ["江","戦国・安土桃山","天正元年（月日不明）","1573年（月日不明。旧暦年次に対応）","","四緑木星","","癸酉","","",0,"四緑木星（月日不明）","癸酉（月日不明）"],
+        ["お市の方","戦国・安土桃山","天文16年（月日不明）","1547年（月日不明。旧暦年次に対応）","","三碧木星","","丁未","","",0,"三碧木星（推定）","丁未（推定）"],
+        ["茶々","戦国・安土桃山","永禄12年（月日不明）","1569年（月日不明。旧暦年次に対応）","","八白土星","","己巳","","",0,"八白土星（推定）","己巳（推定）"],
+        ["初","戦国・安土桃山","永禄13年（月日不明）","1570年（月日不明。旧暦年次に対応）","","七赤金星","","庚午","","",0,"七赤金星（月日不明）","庚午（月日不明）"],
+        ["濃姫","戦国・安土桃山","天文4年（月日不明）","1535年（月日不明。旧暦年次に対応）","","六白金星","","乙未","","",0,"六白金星（推定）","乙未（推定）"],
+        ["朝日姫","戦国・安土桃山","天文12年（月日不明）","1543年（月日不明。旧暦年次に対応）","","七赤金星","","癸卯","","",0,"七赤金星（推定）","癸卯（推定）"],
+        ["大政所","戦国・安土桃山","永正13年（月日不明）","1516年（月日不明。旧暦年次に対応）","","七赤金星","","丙子","","",0,"七赤金星（推定）","丙子（推定）"],
+        ["築山殿","戦国・安土桃山","天文8年～天文11年頃（月日不明）","1539年～1542年頃（月日不明）","","二黒土星","","己亥","","",0,"二黒土星（推定）","己亥（推定）"],
+        ["於愛の方","戦国・安土桃山","天文21年（月日不明）","1552年（月日不明。旧暦年次に対応）","","七赤金星","","壬子","","",0,"七赤金星（月日不明）","壬子（月日不明）"],
+        ["阿茶局","戦国・安土桃山","弘治元年2月13日","1555年3月16日","うお座","四緑木星","七赤金星","乙卯","己卯","己卯",1,"四緑木星","乙卯"],
+        ["甲斐姫","戦国・安土桃山","元亀3年（月日不明）","1572年（月日不明。旧暦年次に対応）","","五黄土星","","壬申","","",0,"五黄土星（推定）","壬申（推定）"],
+        ["立花誾千代","戦国・安土桃山","永禄12年8月13日","1569年9月23日","てんびん座","八白土星","四緑木星","己巳","癸酉","甲辰",1,"八白土星","己巳"],
+        ["小松姫","戦国・安土桃山","天正元年（月日不明）","1573年（月日不明。旧暦年次に対応）","","四緑木星","","癸酉","","",0,"四緑木星（月日不明）","癸酉（月日不明）"],
+        ["愛姫","戦国・安土桃山","永禄11年（月日不明）","1568年（月日不明。旧暦年次に対応）","","九紫火星","","戊辰","","",0,"九紫火星（月日不明）","戊辰（月日不明）"],
+        ["義姫","戦国・安土桃山","天文17年（月日不明）","1548年（月日不明。旧暦年次に対応）","","二黒土星","","戊申","","",0,"二黒土星（推定）","戊申（推定）"],
+        ["妙玖","戦国・安土桃山","明応8年（月日不明）","1499年（月日不明。旧暦年次に対応）","","六白金星","","己未","","",0,"六白金星（月日不明）","己未（月日不明）"],
+        ["井伊直親","戦国・安土桃山","天文5年（月日不明）","1536年（月日不明。旧暦年次に対応）","","五黄土星","","丙申","","",0,"五黄土星（月日不明）","丙申（月日不明）"],
+        ["呂宋助左衛門","戦国・安土桃山","永禄8年頃？（月日不明）","1565年頃？（月日不明）","","三碧木星","","乙丑","","",0,"三碧木星（推定）","乙丑（推定）"],
+        ["千利休","戦国・安土桃山","大永2年（月日不明）","1522年（月日不明。旧暦年次に対応）","","一白水星","","壬午","","",0,"一白水星（推定）","壬午（推定）"],
+        ["古田織部","戦国・安土桃山","天文12年（月日不明）","1543年（月日不明。旧暦年次に対応）","","七赤金星","","癸卯","","",0,"七赤金星（推定）","癸卯（推定）"],
+        ["武野紹鴎","戦国・安土桃山","文亀2年（月日不明）","1502年（月日不明。旧暦年次に対応）","","三碧木星","","壬戌","","",0,"三碧木星（月日不明）","壬戌（月日不明）"],
+        ["今井宗久","戦国・安土桃山","永正17年（月日不明）","1520年（月日不明。旧暦年次に対応）","","三碧木星","","庚辰","","",0,"三碧木星（月日不明）","庚辰（月日不明）"],
+        ["狩野永徳","戦国・安土桃山","天文12年1月13日","1543年2月16日","みずがめ座","七赤金星","八白土星","癸卯","甲寅","戊申",1,"七赤金星","癸卯"],
+        ["長谷川等伯","戦国・安土桃山","天文8年（月日不明）","1539年（月日不明。旧暦年次に対応）","","二黒土星","","己亥","","",0,"二黒土星（月日不明）","己亥（月日不明）"],
+        ["顕如","戦国・安土桃山","天文12年1月7日","1543年2月20日","うお座","七赤金星","八白土星","癸卯","甲寅","壬子",1,"七赤金星","癸卯"],
+        ["大久保長安","戦国・安土桃山","天文14年（月日不明）","1545年（月日不明。旧暦年次に対応）","","五黄土星","","乙巳","","",0,"五黄土星（月日不明）","乙巳（月日不明）"],
+        ["藤堂高虎","戦国・安土桃山","弘治2年1月6日","1556年2月16日","みずがめ座","三碧木星","五黄土星","丙辰","庚寅","丙辰",1,"三碧木星","丙辰"],
+        ["徳川秀忠","江戸初期・中期","天正7年4月7日","1579年5月2日","おうし座","七赤金星","六白金星","己卯","戊辰","壬申",1,"七赤金星","己卯"],
+        ["徳川家光","江戸初期・中期","慶長9年7月17日","1604年8月12日","しし座","九紫火星","八白土星","甲辰","壬申","丙寅",1,"九紫火星","甲辰"],
+        ["徳川家綱","江戸初期・中期","寛永18年8月3日","1641年9月7日","おとめ座","八白土星","五黄土星","辛巳","丙申","丙午",1,"八白土星","辛巳"],
+        ["徳川綱吉","江戸初期・中期","正保3年1月8日","1646年2月23日","うお座","三碧木星","五黄土星","丙戌","庚寅","丙辰",1,"三碧木星","丙戌"],
+        ["徳川家宣","江戸初期・中期","寛文2年4月25日","1662年6月11日","ふたご座","五黄土星","七赤金星","壬寅","丙午","戊辰",1,"五黄土星","壬寅"],
+        ["徳川家継","江戸初期・中期","宝永6年7月3日","1709年8月8日","しし座","三碧木星","八白土星","己丑","壬申","壬申",1,"三碧木星","己丑"],
+        ["徳川吉宗","江戸初期・中期","貞享元年10月21日","1684年11月27日","いて座","一白水星","八白土星","甲子","乙亥","癸丑",1,"一白水星","甲子"],
+        ["徳川家重","江戸初期・中期","正徳元年12月21日","1712年1月28日","みずがめ座","一白水星","六白金星","辛卯","辛丑","乙亥",1,"一白水星（立春前・前年基準）","辛卯"],
+        ["徳川家治","江戸初期・中期","元文2年5月22日","1737年6月20日","ふたご座","二黒土星","七赤金星","丁巳","丙午","庚戌",1,"二黒土星","丁巳"],
+        ["徳川家斉","江戸初期・中期","安永2年10月5日","1773年11月18日","さそり座","二黒土星","二黒土星","癸巳","癸亥","庚寅",1,"二黒土星","癸巳"],
+        ["春日局","江戸初期・中期","天正7年（月日不明）","1579年（月日不明）","","七赤金星","","己卯","","",0,"七赤金星（月日不明）","己卯（月日不明）"],
+        ["柳生宗矩","江戸初期・中期","元亀2年（月日不明）","1571年（月日不明）","","六白金星","","辛未","","",0,"六白金星（月日不明）","辛未（月日不明）"],
+        ["宮本武蔵","江戸初期・中期","天正12年頃（月日不明）","1584年頃（月日不明）","","二黒土星","","甲申","","",0,"二黒土星（推定）","甲申（推定）"],
+        ["柳生十兵衛","江戸初期・中期","慶長12年（月日不明）","1607年（月日不明）","","六白金星","","丁未","","",0,"六白金星（月日不明）","丁未（月日不明）"],
+        ["原田甲斐","江戸初期・中期","元和5年（月日不明）","1619年（月日不明）","","三碧木星","","己未","","",0,"三碧木星（月日不明）","己未（月日不明）"],
+        ["柳沢吉保","江戸初期・中期","万治元年12月18日","1659年1月10日","やぎ座","九紫火星","三碧木星","戊戌","乙丑","庚辰",1,"九紫火星（立春前・前年基準）","戊戌"],
+        ["大石内蔵助","江戸初期・中期","万治2年（月日不明）","1659年（月日不明）","","八白土星","","己亥","","",0,"八白土星（月日不明）","己亥（月日不明）"],
+        ["浅野内匠頭","江戸初期・中期","寛文7年8月11日","1667年9月28日","てんびん座","九紫火星","七赤金星","丁未","己酉","癸未",1,"九紫火星","丁未"],
+        ["吉良上野介","江戸初期・中期","寛永18年9月2日","1641年10月5日","てんびん座","八白土星","四緑木星","辛巳","丁酉","甲戌",1,"八白土星","辛巳"],
+        ["堀部安兵衛","江戸初期・中期","寛文10年（月日不明）","1670年（月日不明）","","六白金星","","庚戌","","",0,"六白金星（月日不明）","庚戌（月日不明）"],
+        ["徳川光圀","江戸初期・中期","寛永5年6月10日","1628年7月11日","かに座","三碧木星","九紫火星","戊辰","己未","庚子",1,"三碧木星","戊辰"],
+        ["徳川頼宣","江戸初期・中期","慶長7年3月7日","1602年4月28日","おうし座","二黒土星","九紫火星","壬寅","甲辰","己巳",1,"二黒土星","壬寅"],
+        ["徳川義直","江戸初期・中期","慶長5年11月28日","1601年1月2日","やぎ座","四緑木星","七赤金星","庚子","戊子","戊辰",1,"四緑木星（立春前・前年基準）","庚子"],
+        ["徳川忠長","江戸初期・中期","慶長11年（月日不明）","1606年（月日不明）","","七赤金星","","丙午","","",0,"七赤金星（月日不明）","丙午（月日不明）"],
+        ["保科正之","江戸初期・中期","慶長16年5月7日","1611年6月17日","ふたご座","二黒土星","七赤金星","辛亥","甲午","丙午",1,"二黒土星","辛亥"],
+        ["松平信綱","江戸初期・中期","慶長元年10月30日","1596年12月19日","いて座","八白土星","一白水星","丙申","庚子","癸巳",1,"八白土星","丙申"],
+        ["井伊直孝","江戸初期・中期","天正18年2月11日","1590年3月16日","うお座","五黄土星","一白水星","庚寅","己卯","癸未",1,"五黄土星","庚寅"],
+        ["天草四郎","江戸初期・中期","元和7年頃（月日不明）","1621年頃（月日不明）","","一白水星","","辛酉","","",0,"一白水星（推定）","辛酉（推定）"],
+        ["由井正雪","江戸初期・中期","慶長10年（月日不明）","1605年（月日不明）","","八白土星","","乙巳","","",0,"八白土星（月日不明）","乙巳（月日不明）"],
+        ["新井白石","江戸初期・中期","明暦3年2月10日","1657年3月24日","おひつじ座","一白水星","七赤金星","丁酉","癸卯","癸未",1,"一白水星","丁酉"],
+        ["荻生徂徠","江戸初期・中期","寛文6年（月日不明）","1666年（月日不明）","","一白水星","","丙午","","",0,"一白水星（月日不明）","丙午（月日不明）"],
+        ["林羅山","江戸初期・中期","天正11年（月日不明）","1583年（月日不明）","","三碧木星","","癸未","","",0,"三碧木星（月日不明）","癸未（月日不明）"],
+        ["熊沢蕃山","江戸初期・中期","元和5年（月日不明）","1619年（月日不明）","","三碧木星","","己未","","",0,"三碧木星（月日不明）","己未（月日不明）"],
+        ["山鹿素行","江戸初期・中期","元和8年8月16日","1622年9月21日","おとめ座","九紫火星","七赤金星","壬戌","己酉","庚辰",1,"九紫火星","壬戌"],
+        ["貝原益軒","江戸初期・中期","寛永7年11月14日","1630年12月17日","いて座","一白水星","七赤金星","庚午","戊子","己丑",1,"一白水星","庚午"],
+        ["徳川宗春","江戸初期・中期","元禄9年10月28日","1696年11月22日","さそり座","七赤金星","八白土星","丙子","己亥","辛亥",1,"七赤金星","丙子"],
+        ["田沼意次","江戸初期・中期","享保4年7月27日","1719年9月11日","おとめ座","二黒土星","四緑木星","己亥","癸酉","戊戌",1,"二黒土星","己亥"],
+        ["田沼意知","江戸初期・中期","寛延2年（月日不明）","1749年（月日不明）","","八白土星","","己巳","","",0,"八白土星（月日不明）","己巳（月日不明）"],
+        ["松平定信","江戸初期・中期","宝暦8年12月27日","1759年1月25日","みずがめ座","八白土星","九紫火星","戊寅","乙丑","己卯",1,"八白土星（立春前・前年基準）","戊寅"],
+        ["大岡忠相","江戸初期・中期","延宝5年（月日不明）","1677年（月日不明）","","八白土星","","丁巳","","",0,"八白土星（月日不明）","丁巳（月日不明）"],
+        ["本居宣長","江戸初期・中期","享保15年5月7日","1730年6月21日","ふたご座","九紫火星","一白水星","庚戌","壬午","甲戌",1,"九紫火星","庚戌"],
+        ["賀茂真淵","江戸初期・中期","元禄10年3月4日","1697年4月24日","おうし座","六白金星","三碧木星","丁丑","甲辰","甲申",1,"六白金星","丁丑"],
+        ["平田篤胤","江戸初期・中期","安永5年8月24日","1776年10月6日","てんびん座","八白土星","四緑木星","丙申","丁酉","癸亥",1,"八白土星","丙申"],
+        ["蔦屋重三郎","江戸初期・中期","寛延3年1月7日","1750年2月13日","みずがめ座","七赤金星","八白土星","庚午","戊寅","辛亥",1,"七赤金星","庚午"],
+        ["葛飾北斎","江戸初期・中期","宝暦10年9月23日","1760年10月31日","さそり座","六白金星","六白金星","庚辰","丙戌","甲子",1,"六白金星","庚辰"],
+        ["喜多川歌麿","江戸初期・中期","宝暦3年頃（月日不明）","1753年頃（月日不明）","","四緑木星","","癸酉","","",0,"四緑木星（推定）","癸酉（推定）"],
+        ["歌川広重","江戸初期・中期","寛政9年（月日不明）","1797年（月日不明）","","五黄土星","","丁巳","","",0,"五黄土星（月日不明）","丁巳（月日不明）"],
+        ["歌川国芳","江戸初期・中期","寛政9年11月15日","1798年1月1日","やぎ座","五黄土星","一白水星","丁巳","壬子","庚辰",1,"五黄土星（立春前・前年基準）","丁巳"],
+        ["尾形光琳","江戸初期・中期","万治元年（月日不明）","1658年（月日不明）","","九紫火星","","戊戌","","",0,"九紫火星（月日不明）","戊戌（月日不明）"],
+        ["伊藤若冲","江戸初期・中期","正徳6年2月8日","1716年3月1日","うお座","五黄土星","二黒土星","丙申","庚寅","己巳",1,"五黄土星","丙申"],
+        ["円山応挙","江戸初期・中期","享保18年5月1日","1733年6月12日","ふたご座","六白金星","一白水星","癸丑","戊午","辛巳",1,"六白金星","癸丑"],
+        ["松尾芭蕉","江戸初期・中期","寛永21年（月日不明）","1644年（月日不明）","","五黄土星","","甲申","","",0,"五黄土星（月日不明）","甲申（月日不明）"],
+        ["与謝蕪村","江戸初期・中期","享保元年（月日不明）","1716年（月日不明）","","五黄土星","","丙申","","",0,"五黄土星（月日不明）","丙申（月日不明）"],
+        ["小林一茶","江戸初期・中期","宝暦13年5月5日","1763年6月15日","ふたご座","三碧木星","一白水星","癸未","戊午","辛酉",1,"三碧木星","癸未"],
+        ["井原西鶴","江戸初期・中期","寛永19年（月日不明）","1642年（月日不明）","","七赤金星","","壬午","","",0,"七赤金星（月日不明）","壬午（月日不明）"],
+        ["近松門左衛門","江戸初期・中期","承応2年（月日不明）","1653年（月日不明）","","五黄土星","","癸巳","","",0,"五黄土星（月日不明）","癸巳（月日不明）"],
+        ["曲亭馬琴","江戸初期・中期","明和4年6月9日","1767年7月4日","かに座","八白土星","七赤金星","丁亥","丙午","辛丑",1,"八白土星","丁亥"],
+        ["十返舎一九","江戸初期・中期","明和2年（月日不明）","1765年（月日不明）","","一白水星","","乙酉","","",0,"一白水星（月日不明）","乙酉（月日不明）"],
+        ["山東京伝","江戸初期・中期","宝暦11年8月15日","1761年9月13日","おとめ座","五黄土星","四緑木星","辛巳","丁酉","辛巳",1,"五黄土星","辛巳"],
+        ["平賀源内","江戸初期・中期","享保13年（月日不明）","1728年（月日不明）","","二黒土星","","戊申","","",0,"二黒土星（月日不明）","戊申（月日不明）"],
+        ["杉田玄白","江戸初期・中期","享保18年9月13日","1733年10月20日","てんびん座","六白金星","六白金星","癸丑","壬戌","辛卯",1,"六白金星","癸丑"],
+        ["前野良沢","江戸初期・中期","享保8年（月日不明）","1723年（月日不明）","","七赤金星","","癸卯","","",0,"七赤金星（月日不明）","癸卯（月日不明）"],
+        ["伊能忠敬","江戸初期・中期","延享2年1月11日","1745年2月11日","みずがめ座","三碧木星","五黄土星","乙丑","戊寅","癸未",1,"三碧木星","乙丑"],
+        ["関孝和","江戸初期・中期","寛永14年頃（月日不明）","1637年頃（月日不明）","","三碧木星","","丁丑","","",0,"三碧木星（推定）","丁丑（推定）"],
+        ["渋川春海","江戸初期・中期","寛永16年閏11月3日","1639年12月27日","やぎ座","一白水星","七赤金星","己卯","丙子","丙戌",1,"一白水星","己卯"],
+        ["華岡青洲","江戸初期・中期","宝暦10年10月23日","1760年11月30日","いて座","六白金星","五黄土星","庚辰","丁亥","甲午",1,"六白金星","庚辰"],
+        ["二宮尊徳","江戸初期・中期","天明7年7月23日","1787年9月4日","おとめ座","六白金星","八白土星","丁未","戊申","戊子",1,"六白金星","丁未"],
+        ["大原幽学","江戸初期・中期","寛政9年3月17日","1797年4月13日","おひつじ座","五黄土星","九紫火星","丁巳","甲辰","丁巳",1,"五黄土星","丁巳"],
+        ["八百屋お七","江戸初期・中期","寛文6年頃（月日不明）","1666年頃（月日不明）","","一白水星","","丙午","","",0,"一白水星（推定）","丙午（推定）"],
+        ["徳川慶喜","幕末","天保8年9月29日","1837年10月28日","さそり座","一白水星","九紫火星","丁酉","庚戌","甲辰",1,"一白水星","丁酉"],
+        ["井伊直弼","幕末","文化12年10月29日","1815年11月29日","いて座","五黄土星","二黒土星","乙亥","丁亥","庚辰",1,"五黄土星","乙亥"],
+        ["勝海舟","幕末","文政6年1月30日","1823年3月12日","うお座","六白金星","四緑木星","癸未","乙卯","庚子",1,"六白金星","癸未"],
+        ["天璋院篤姫","幕末","天保6年12月19日","1836年2月5日","みずがめ座","二黒土星","二黒土星","丙申","庚寅","癸酉",1,"二黒土星（立春境界）","丙申（立春境界）"],
+        ["徳川家定","幕末","文政7年4月8日","1824年5月6日","おうし座","五黄土星","八白土星","甲申","己巳","辛丑",1,"五黄土星","甲申"],
+        ["徳川家茂","幕末","弘化3年閏5月24日","1846年7月17日","かに座","一白水星","三碧木星","丙午","乙未","戊申",1,"一白水星","丙午"],
+        ["徳川斉昭","幕末","寛政12年3月11日","1800年4月4日","おひつじ座","二黒土星","一白水星","庚申","己卯","癸亥",1,"二黒土星","庚申"],
+        ["徳川慶勝","幕末","文政7年3月15日","1824年4月14日","おひつじ座","五黄土星","九紫火星","甲申","戊辰","己卯",1,"五黄土星","甲申"],
+        ["和宮","幕末","弘化3年閏5月10日","1846年7月3日","かに座","一白水星","四緑木星","丙午","甲午","甲午",1,"一白水星","丙午"],
+        ["阿部正弘","幕末","文政2年10月16日","1819年12月3日","いて座","一白水星","八白土星","己卯","乙亥","乙巳",1,"一白水星","己卯"],
+        ["堀田正睦","幕末","文化7年8月1日","1810年8月30日","おとめ座","一白水星","二黒土星","庚午","甲申","癸未",1,"一白水星","庚午"],
+        ["水野忠邦","幕末","寛政6年6月23日","1794年7月19日","かに座","八白土星","六白金星","甲寅","辛未","戊寅",1,"八白土星","甲寅"],
+        ["小栗忠順","幕末","文政10年6月23日","1827年7月16日","かに座","二黒土星","六白金星","丁亥","丁未","丁卯",1,"二黒土星","丁亥"],
+        ["榎本武揚","幕末","天保7年8月25日","1836年10月5日","てんびん座","二黒土星","四緑木星","丙申","丁酉","丙子",1,"二黒土星","丙申"],
+        ["大鳥圭介","幕末","天保3年2月28日","1832年3月30日","おひつじ座","六白金星","四緑木星","壬辰","癸卯","丙午",1,"六白金星","壬辰"],
+        ["川路聖謨","幕末","享和元年4月25日","1801年6月6日","ふたご座","一白水星","四緑木星","辛酉","甲午","辛未",1,"一白水星","辛酉"],
+        ["岩瀬忠震","幕末","文政元年11月21日","1818年12月18日","いて座","二黒土星","一白水星","戊寅","甲子","乙卯",1,"二黒土星","戊寅"],
+        ["永井尚志","幕末","文化13年11月3日","1816年12月21日","いて座","四緑木星","七赤金星","丙子","庚子","戊申",1,"四緑木星","丙子"],
+        ["山岡鉄舟","幕末","天保7年6月10日","1836年7月23日","しし座","二黒土星","六白金星","丙申","乙未","壬戌",1,"二黒土星","丙申"],
+        ["高橋泥舟","幕末","天保6年2月17日","1835年3月15日","うお座","三碧木星","四緑木星","乙未","己卯","丙午",1,"三碧木星","乙未"],
+        ["松平容保","幕末","天保6年12月29日","1836年2月15日","みずがめ座","二黒土星","二黒土星","丙申","庚寅","癸未",1,"二黒土星","丙申"],
+        ["松平定敬","幕末","弘化3年12月2日","1847年1月18日","やぎ座","一白水星","六白金星","丙午","辛丑","癸丑",1,"一白水星（立春前・前年基準）","丙午"],
+        ["松平春嶽","幕末","文政11年9月2日","1828年10月10日","てんびん座","一白水星","九紫火星","戊子","壬戌","己亥",1,"一白水星","戊子"],
+        ["山内容堂","幕末","文政10年10月9日","1827年11月27日","いて座","二黒土星","二黒土星","丁亥","辛亥","辛巳",1,"二黒土星","丁亥"],
+        ["伊達宗城","幕末","文政元年8月1日","1818年9月1日","おとめ座","二黒土星","五黄土星","戊寅","庚申","丁卯",1,"二黒土星","戊寅"],
+        ["島津斉彬","幕末","文化6年9月28日","1809年11月5日","さそり座","二黒土星","三碧木星","己巳","甲戌","乙酉",1,"二黒土星","己巳"],
+        ["島津久光","幕末","文化14年10月24日","1817年12月2日","いて座","三碧木星","五黄土星","丁丑","辛亥","甲午",1,"三碧木星","丁丑"],
+        ["島津忠義","幕末","天保11年4月21日","1840年5月22日","ふたご座","七赤金星","五黄土星","庚子","辛巳","辛巳",1,"七赤金星","庚子"],
+        ["毛利敬親","幕末","文政2年2月10日","1819年3月5日","うお座","一白水星","八白土星","己卯","丙寅","壬申",1,"一白水星","己卯"],
+        ["河井継之助","幕末","文政10年1月1日","1827年1月27日","みずがめ座","三碧木星","三碧木星","丙戌","辛丑","丁丑",1,"三碧木星（立春前・前年基準）","丙戌"],
+        ["佐久間象山","幕末","文化8年2月28日","1811年3月22日","おひつじ座","九紫火星","四緑木星","辛未","辛卯","丁未",1,"九紫火星","辛未"],
+        ["横井小楠","幕末","文化6年8月13日","1809年9月22日","おとめ座","二黒土星","四緑木星","己巳","癸酉","辛丑",1,"二黒土星","己巳"],
+        ["藤田東湖","幕末","文化3年3月16日","1806年5月4日","おうし座","五黄土星","九紫火星","丙寅","壬辰","甲子",1,"五黄土星","丙寅"],
+        ["大塩平八郎","幕末","寛政5年1月22日","1793年3月4日","うお座","九紫火星","五黄土星","癸丑","甲寅","丙辰",1,"九紫火星","癸丑"],
+        ["高野長英","幕末","文化元年5月5日","1804年6月12日","ふたご座","七赤金星","四緑木星","甲子","庚午","癸巳",1,"七赤金星","甲子"],
+        ["渡辺崋山","幕末","寛政5年9月16日","1793年10月20日","てんびん座","九紫火星","六白金星","癸丑","壬戌","丙午",1,"九紫火星","癸丑"],
+        ["孝明天皇","幕末","天保2年6月14日","1831年7月22日","かに座","七赤金星","三碧木星","辛卯","乙未","甲午",1,"七赤金星","辛卯"],
+        ["岩倉具視","幕末","文政8年9月15日","1825年10月26日","さそり座","四緑木星","九紫火星","乙酉","丙戌","己亥",1,"四緑木星","乙酉"],
+        ["三条実美","幕末","天保8年2月7日","1837年3月13日","うお座","一白水星","七赤金星","丁酉","癸卯","乙卯",1,"一白水星","丁酉"],
+        ["中川宮朝彦親王","幕末","文政7年1月28日","1824年2月27日","うお座","五黄土星","二黒土星","甲申","丙寅","壬辰",1,"五黄土星","甲申"],
+        ["坂本龍馬","幕末","天保6年11月15日","1836年1月3日","やぎ座","三碧木星","四緑木星","乙未","戊子","庚子",1,"三碧木星（立春前・前年基準）","乙未"],
+        ["西郷隆盛","幕末","文政10年12月7日","1828年1月23日","みずがめ座","二黒土星","九紫火星","丁亥","癸丑","戊寅",1,"二黒土星（立春前・前年基準）","丁亥"],
+        ["大久保利通","幕末","文政13年8月10日","1830年9月26日","てんびん座","八白土星","四緑木星","庚寅","乙酉","乙未",1,"八白土星","庚寅"],
+        ["大村益次郎","幕末","文政7年5月3日","1824年5月30日","ふたご座","五黄土星","八白土星","甲申","己巳","乙丑",1,"五黄土星","甲申"],
+        ["近藤勇","幕末","天保5年10月9日","1834年11月9日","さそり座","四緑木星","八白土星","甲午","乙亥","庚子",1,"四緑木星","甲午"],
+        ["杉文","幕末","天保14年3月1日","1843年3月31日","おひつじ座","四緑木星","七赤金星","癸卯","乙卯","甲辰",1,"四緑木星","癸卯"],
+        ["新島八重","幕末","弘化2年12月1日","1845年12月29日","やぎ座","二黒土星","一白水星","乙巳","戊子","戊子",1,"二黒土星","乙巳"],
+        ["渋沢栄一","幕末","天保11年2月13日","1840年3月16日","うお座","七赤金星","七赤金星","庚子","己卯","甲戌",1,"七赤金星","庚子"],
+        ["吉田松陰","幕末","文政13年8月4日","1830年9月20日","おとめ座","八白土星","四緑木星","庚寅","乙酉","己丑",1,"八白土星","庚寅"],
+        ["高杉晋作","幕末","天保10年8月20日","1839年9月27日","てんびん座","八白土星","四緑木星","己亥","癸酉","癸未",1,"八白土星","己亥"],
+        ["木戸孝允","幕末","天保4年6月26日","1833年8月11日","しし座","五黄土星","五黄土星","癸巳","庚申","乙丑",1,"五黄土星","癸巳"],
+        ["久坂玄瑞","幕末","天保11年5月（日不明）","1840年5月頃（旧暦天保11年5月、日不明）","","七赤金星","","庚子","","",0,"七赤金星（月日不明）","庚子（月日不明）"],
+        ["伊藤博文","幕末","天保12年9月2日","1841年10月16日","てんびん座","六白金星","六白金星","辛丑","戊戌","癸丑",1,"六白金星","辛丑"],
+        ["井上馨","幕末","天保6年11月28日","1836年1月16日","やぎ座","三碧木星","三碧木星","乙未","己丑","癸丑",1,"三碧木星（立春前・前年基準）","乙未"],
+        ["山県有朋","幕末","天保9年閏4月22日","1838年6月14日","ふたご座","九紫火星","一白水星","戊戌","戊午","癸巳",1,"九紫火星","戊戌"],
+        ["前原一誠","幕末","天保5年3月20日","1834年4月28日","おうし座","四緑木星","六白金星","甲午","戊辰","乙酉",1,"四緑木星","甲午"],
+        ["入江九一","幕末","天保8年4月5日","1837年5月9日","おうし座","一白水星","五黄土星","丁酉","乙巳","壬子",1,"一白水星","丁酉"],
+        ["吉田稔麿","幕末","天保12年閏1月24日","1841年3月16日","うお座","六白金星","四緑木星","辛丑","辛卯","己卯",1,"六白金星","辛丑"],
+        ["武市半平太","幕末","文政12年9月27日","1829年10月24日","さそり座","九紫火星","六白金星","己丑","甲戌","戊午",1,"九紫火星","己丑"],
+        ["岡田以蔵","幕末","天保9年（月日不明）","1838年（月日不明）","","九紫火星","","戊戌","","",0,"九紫火星（月日不明）","戊戌（月日不明）"],
+        ["中岡慎太郎","幕末","天保9年4月13日","1838年5月6日","おうし座","九紫火星","二黒土星","戊戌","丁巳","甲寅",1,"九紫火星","戊戌"],
+        ["後藤象二郎","幕末","天保9年3月19日","1838年4月13日","おひつじ座","九紫火星","三碧木星","戊戌","丙辰","辛卯",1,"九紫火星","戊戌"],
+        ["板垣退助","幕末","天保8年4月17日","1837年5月21日","ふたご座","一白水星","五黄土星","丁酉","乙巳","甲子",1,"一白水星","丁酉"],
+        ["岩崎弥太郎","幕末","天保5年12月11日","1835年1月9日","やぎ座","四緑木星","六白金星","甲午","丁丑","辛丑",1,"四緑木星（立春前・前年基準）","甲午"],
+        ["小松帯刀","幕末","天保6年10月14日","1835年12月3日","いて座","三碧木星","五黄土星","乙未","丁亥","己巳",1,"三碧木星","乙未"],
+        ["西郷従道","幕末","天保14年5月3日","1843年5月31日","ふたご座","四緑木星","五黄土星","癸卯","丁巳","乙巳",1,"四緑木星","癸卯"],
+        ["大山巌","幕末","天保13年10月10日","1842年11月12日","さそり座","五黄土星","二黒土星","壬寅","辛亥","乙酉",1,"五黄土星","壬寅"],
+        ["村田新八","幕末","天保7年11月3日","1836年12月10日","いて座","二黒土星","一白水星","丙申","庚子","壬午",1,"二黒土星","丙申"],
+        ["桐野利秋","幕末","天保9年12月2日","1839年1月16日","やぎ座","九紫火星","三碧木星","戊戌","乙丑","己巳",1,"九紫火星（立春前・前年基準）","戊戌"],
+        ["川路利良","幕末","天保5年5月11日","1834年6月17日","ふたご座","四緑木星","四緑木星","甲午","庚午","乙亥",1,"四緑木星","甲午"],
+        ["江藤新平","幕末","天保5年2月9日","1834年3月18日","うお座","四緑木星","七赤金星","甲午","丁卯","甲辰",1,"四緑木星","甲午"],
+        ["大隈重信","幕末","天保9年2月16日","1838年3月11日","うお座","九紫火星","四緑木星","戊戌","乙卯","戊午",1,"九紫火星","戊戌"],
+        ["副島種臣","幕末","文政11年9月9日","1828年10月17日","てんびん座","一白水星","九紫火星","戊子","壬戌","丙午",1,"一白水星","戊子"],
+        ["坂本乙女","幕末","天保3年1月1日","1832年2月2日","みずがめ座","七赤金星","六白金星","辛卯","辛丑","己酉",1,"七赤金星（立春前・前年基準）","辛卯"],
+        ["楢崎龍","幕末","天保12年6月6日","1841年7月23日","しし座","六白金星","九紫火星","辛丑","乙未","戊子",1,"六白金星","辛丑"],
+        ["千葉佐那","幕末","天保9年3月6日","1838年3月31日","おひつじ座","九紫火星","四緑木星","戊戌","乙卯","戊寅",1,"九紫火星","戊戌"],
+        ["お登勢","幕末","文政12年頃（月日不明）","1829年頃（月日不明）","","九紫火星","","己丑","","",0,"九紫火星（推定）","己丑（推定）"],
+        ["木戸松子","幕末","天保14年10月1日","1843年11月22日","さそり座","四緑木星","八白土星","癸卯","癸亥","庚子",1,"四緑木星","癸卯"],
+        ["西郷糸子","幕末","天保14年（月日不明）","1843年（月日不明）","","四緑木星","","癸卯","","",0,"四緑木星（月日不明）","癸卯（月日不明）"],
+        ["愛加那","幕末","天保8年（月日不明）","1837年（月日不明）","","一白水星","","丁酉","","",0,"一白水星（月日不明）","丁酉（月日不明）"],
+        ["土方歳三","幕末","天保6年5月5日","1835年5月31日","ふたご座","三碧木星","二黒土星","乙未","辛巳","癸亥",1,"三碧木星","乙未"],
+        ["沖田総司","幕末","天保13年または天保15年（月日不明）","1842年または1844年（月日不明）","","五黄土星","","壬寅","","",0,"五黄土星（推定）","壬寅（推定）"],
+        ["斎藤一","幕末","天保15年1月1日","1844年2月18日","みずがめ座","三碧木星","五黄土星","甲辰","丙寅","戊辰",1,"三碧木星","甲辰"],
+        ["永倉新八","幕末","天保10年4月11日","1839年5月23日","ふたご座","八白土星","八白土星","己亥","己巳","丙子",1,"八白土星","己亥"],
+        ["原田左之助","幕末","天保11年（月日不明）","1840年（月日不明）","","七赤金星","","庚子","","",0,"七赤金星（月日不明）","庚子（月日不明）"],
+        ["藤堂平助","幕末","天保15年（弘化元年、月日不明）","1844年（月日不明）","","三碧木星","","甲辰","","",0,"三碧木星（月日不明）","甲辰（月日不明）"],
+        ["山南敬助","幕末","天保7年（月日不明）","1836年（月日不明）","","二黒土星","","丙申","","",0,"二黒土星（月日不明）","丙申（月日不明）"],
+        ["伊東甲子太郎","幕末","天保5年12月3日","1835年1月1日","やぎ座","四緑木星","七赤金星","甲午","丙子","癸巳",1,"四緑木星（立春前・前年基準）","甲午"],
+        ["中沢琴","幕末","天保10年頃（月日不明）","1839年頃（月日不明）","","八白土星","","己亥","","",0,"八白土星（推定）","己亥（推定）"],
+        ["中野竹子","幕末","嘉永3年3月または弘化4年3月（日不明）","1850年3月頃または1847年3月頃（日不明）","","六白金星","","庚戌","","",0,"六白金星（推定）","庚戌（推定）"],
+        ["山本覚馬","幕末","文政11年1月11日","1828年2月25日","うお座","一白水星","八白土星","戊子","甲寅","辛亥",1,"一白水星","戊子"],
+        ["楫取素彦","幕末","文政12年3月15日","1829年4月18日","おひつじ座","九紫火星","三碧木星","己丑","戊辰","己酉",1,"九紫火星","己丑"],
+        ["中浜万次郎","幕末","文政10年1月1日","1827年1月27日","みずがめ座","三碧木星","三碧木星","丙戌","辛丑","丁丑",1,"三碧木星（立春前・前年基準）","丙戌"],
+        ["福沢諭吉","幕末","天保5年12月12日","1835年1月10日","やぎ座","四緑木星","六白金星","甲午","丁丑","壬寅",1,"四緑木星（立春前・前年基準）","甲午"],
+        ["緒方洪庵","幕末","文化7年7月14日","1810年8月13日","しし座","一白水星","二黒土星","庚午","甲申","丙寅",1,"一白水星","庚午"],
+        ["明治天皇","明治・大正","嘉永5年9月22日","1852年11月3日","さそり座","四緑木星","九紫火星","壬子","庚戌","己巳",1,"四緑木星","壬子"],
+        ["大正天皇","明治・大正","明治12年8月31日","1879年8月31日","おとめ座","四緑木星","二黒土星","己卯","壬申","丙戌",1,"四緑木星","己卯"],
+        ["昭憲皇太后","明治・大正","嘉永2年4月17日","1849年5月9日","おうし座","七赤金星","五黄土星","己酉","己巳","乙卯",1,"七赤金星","己酉"],
+        ["乃木希典","明治・大正","嘉永2年11月11日","1849年12月25日","やぎ座","七赤金星","七赤金星","己酉","丙子","乙巳",1,"七赤金星","己酉"],
+        ["東郷平八郎","明治・大正","弘化4年12月22日","1848年1月27日","みずがめ座","九紫火星","三碧木星","丁未","癸丑","丁卯",1,"九紫火星（立春前・前年基準）","丁未"],
+        ["秋山好古","明治・大正","安政6年1月7日","1859年2月9日","みずがめ座","六白金星","五黄土星","己未","丙寅","戊寅",1,"六白金星","己未"],
+        ["秋山真之","明治・大正","慶応4年3月20日","1868年4月12日","おひつじ座","六白金星","三碧木星","戊辰","丙辰","戊辰",1,"六白金星","戊辰"],
+        ["児玉源太郎","明治・大正","嘉永5年閏2月25日","1852年4月14日","おひつじ座","四緑木星","六白金星","壬子","甲辰","丙午",1,"四緑木星","壬子"],
+        ["山本権兵衛","明治・大正","嘉永5年10月15日","1852年11月26日","いて座","四緑木星","八白土星","壬子","辛亥","壬辰",1,"四緑木星","壬子"],
+        ["桂太郎","明治・大正","弘化4年11月28日","1848年1月4日","やぎ座","九紫火星","四緑木星","丁未","壬子","甲辰",1,"九紫火星（立春前・前年基準）","丁未"],
+        ["西園寺公望","明治・大正","嘉永2年10月23日","1849年12月7日","いて座","七赤金星","七赤金星","己酉","丙子","丁亥",1,"七赤金星","己酉"],
+        ["原敬","明治・大正","安政3年2月9日","1856年3月15日","うお座","九紫火星","四緑木星","丙辰","辛卯","丁酉",1,"九紫火星","丙辰"],
+        ["高橋是清","明治・大正","嘉永7年閏7月27日","1854年9月19日","おとめ座","二黒土星","四緑木星","甲寅","癸酉","甲午",1,"二黒土星","甲寅"],
+        ["犬養毅","明治・大正","安政2年4月20日","1855年6月4日","ふたご座","一白水星","五黄土星","乙卯","辛巳","壬子",1,"一白水星","乙卯"],
+        ["加藤高明","明治・大正","安政7年1月3日","1860年1月25日","みずがめ座","六白金星","三碧木星","己未","丁丑","戊辰",1,"六白金星（立春前・前年基準）","己未"],
+        ["陸奥宗光","明治・大正","天保15年7月7日","1844年8月20日","しし座","三碧木星","八白土星","甲辰","壬申","壬申",1,"三碧木星","甲辰"],
+        ["小村寿太郎","明治・大正","安政2年9月16日","1855年10月26日","さそり座","一白水星","九紫火星","乙卯","丙戌","丙子",1,"一白水星","乙卯"],
+        ["津田梅子","明治・大正","元治元年12月3日","1864年12月31日","やぎ座","一白水星","七赤金星","甲子","丙子","庚午",1,"一白水星","甲子"],
+        ["新島襄","明治・大正","天保14年1月14日","1843年2月12日","みずがめ座","四緑木星","八白土星","癸卯","甲寅","丁巳",1,"四緑木星","癸卯"],
+        ["森有礼","明治・大正","弘化4年7月13日","1847年8月23日","おとめ座","九紫火星","八白土星","丁未","戊申","庚寅",1,"九紫火星","丁未"],
+        ["嘉納治五郎","明治・大正","万延元年10月28日","1860年12月10日","いて座","五黄土星","一白水星","庚申","戊子","戊子",1,"五黄土星","庚申"],
+        ["北里柴三郎","明治・大正","嘉永5年12月20日","1853年1月29日","みずがめ座","四緑木星","六白金星","壬子","癸丑","丙申",1,"四緑木星（立春前・前年基準）","壬子"],
+        ["野口英世","明治・大正","明治9年11月9日","1876年11月9日","さそり座","七赤金星","八白土星","丙子","己亥","辛巳",1,"七赤金星","丙子"],
+        ["高峰譲吉","明治・大正","嘉永7年11月3日","1854年12月22日","やぎ座","二黒土星","一白水星","甲寅","丙子","戊辰",1,"二黒土星","甲寅"],
+        ["志賀潔","明治・大正","明治3年12月18日","1871年2月7日","みずがめ座","三碧木星","五黄土星","辛未","庚寅","己卯",1,"三碧木星","辛未"],
+        ["牧野富太郎","明治・大正","文久2年4月24日","1862年5月22日","ふたご座","三碧木星","二黒土星","壬戌","乙巳","丙子",1,"三碧木星","壬戌"],
+        ["南方熊楠","明治・大正","慶応3年4月15日","1867年5月18日","おうし座","七赤金星","五黄土星","丁卯","乙巳","戊戌",1,"七赤金星","丁卯"],
+        ["田中正造","明治・大正","天保12年11月3日","1841年12月15日","いて座","六白金星","四緑木星","辛丑","庚子","癸丑",1,"六白金星","辛丑"],
+        ["岩崎弥之助","明治・大正","嘉永4年1月8日","1851年2月8日","みずがめ座","五黄土星","二黒土星","辛亥","庚寅","乙未",1,"五黄土星","辛亥"],
+        ["三井高棟","明治・大正","安政4年10月12日","1857年11月28日","いて座","八白土星","二黒土星","丁巳","辛亥","庚申",1,"八白土星","丁巳"],
+        ["安田善次郎","明治・大正","天保9年10月9日","1838年11月25日","いて座","九紫火星","五黄土星","戊戌","癸亥","丁丑",1,"九紫火星","戊戌"],
+        ["浅野総一郎","明治・大正","嘉永元年3月10日","1848年4月13日","おひつじ座","八白土星","九紫火星","戊申","丙辰","甲申",1,"八白土星","戊申"],
+        ["大倉喜八郎","明治・大正","天保8年9月24日","1837年10月23日","てんびん座","一白水星","九紫火星","丁酉","庚戌","己亥",1,"一白水星","丁酉"],
+        ["五代友厚","明治・大正","天保6年12月26日","1836年2月12日","みずがめ座","二黒土星","二黒土星","丙申","庚寅","庚辰",1,"二黒土星","丙申"],
+        ["鮎川義介","明治・大正","明治13年11月6日","1880年11月6日","さそり座","三碧木星","六白金星","庚辰","丙戌","己亥",1,"三碧木星","庚辰"],
+        ["豊田佐吉","明治・大正","慶応3年2月14日","1867年3月19日","うお座","七赤金星","七赤金星","丁卯","癸卯","戊戌",1,"七赤金星","丁卯"],
+        ["豊田喜一郎","明治・大正","明治27年6月11日","1894年6月11日","ふたご座","七赤金星","四緑木星","甲午","庚午","甲申",1,"七赤金星","甲午"],
+        ["小林一三","明治・大正","明治6年1月3日","1873年1月3日","やぎ座","二黒土星","一白水星","壬申","壬子","乙卯",1,"二黒土星（立春前・前年基準）","壬申"],
+        ["後藤新平","明治・大正","安政4年6月4日","1857年7月24日","しし座","八白土星","六白金星","丁巳","丁未","癸丑",1,"八白土星","丁巳"],
+        ["大山捨松","明治・大正","安政7年2月24日","1860年3月16日","うお座","五黄土星","一白水星","庚申","己卯","己未",1,"五黄土星","庚申"],
+        ["下田歌子","明治・大正","嘉永7年8月9日","1854年9月30日","てんびん座","二黒土星","四緑木星","甲寅","癸酉","乙巳",1,"二黒土星","甲寅"],
+        ["平塚らいてう","明治・大正","明治19年2月10日","1886年2月10日","みずがめ座","六白金星","五黄土星","丙戌","庚寅","辛丑",1,"六白金星","丙戌"],
+        ["市川房枝","明治・大正","明治26年5月15日","1893年5月15日","おうし座","八白土星","八白土星","癸巳","丁巳","壬子",1,"八白土星","癸巳"],
+        ["荻野吟子","明治・大正","嘉永4年3月3日","1851年4月4日","おひつじ座","五黄土星","一白水星","辛亥","辛卯","庚寅",1,"五黄土星","辛亥"],
+        ["川上貞奴","明治・大正","明治4年7月18日","1871年9月2日","おとめ座","三碧木星","八白土星","辛未","丙申","丙午",1,"三碧木星","辛未"],
+        ["川上音二郎","明治・大正","文久4年1月1日","1864年2月8日","みずがめ座","一白水星","八白土星","甲子","丙寅","癸卯",1,"一白水星","甲子"],
+        ["夏目漱石","明治・大正","慶応3年1月5日","1867年2月9日","みずがめ座","七赤金星","八白土星","丁卯","壬寅","庚申",1,"七赤金星","丁卯"],
+        ["森鴎外","明治・大正","文久2年1月19日","1862年2月17日","みずがめ座","三碧木星","五黄土星","壬戌","壬寅","壬寅",1,"三碧木星","壬戌"],
+        ["樋口一葉","明治・大正","明治5年3月25日","1872年5月2日","おうし座","二黒土星","九紫火星","壬申","甲辰","己酉",1,"二黒土星","壬申"],
+        ["与謝野晶子","明治・大正","明治11年12月7日","1878年12月7日","いて座","五黄土星","一白水星","戊寅","甲子","己未",1,"五黄土星","戊寅"],
+        ["与謝野鉄幹","明治・大正","明治6年2月26日","1873年2月26日","うお座","一白水星","八白土星","癸酉","甲寅","己酉",1,"一白水星","癸酉"],
+        ["正岡子規","明治・大正","慶応3年9月17日","1867年10月14日","てんびん座","七赤金星","九紫火星","丁卯","庚戌","丁卯",1,"七赤金星","丁卯"],
+        ["石川啄木","明治・大正","明治19年2月20日","1886年2月20日","うお座","六白金星","五黄土星","丙戌","庚寅","辛亥",1,"六白金星","丙戌"],
+        ["芥川龍之介","明治・大正","明治25年3月1日","1892年3月1日","うお座","九紫火星","五黄土星","壬辰","壬寅","壬辰",1,"九紫火星","壬辰"],
+        ["宮沢賢治","明治・大正","明治29年8月27日","1896年8月27日","おとめ座","五黄土星","五黄土星","丙申","丙申","壬子",1,"五黄土星","丙申"],
+        ["島崎藤村","明治・大正","明治5年2月17日","1872年3月25日","おひつじ座","二黒土星","一白水星","壬申","癸卯","辛未",1,"二黒土星","壬申"],
+        ["尾崎紅葉","明治・大正","慶応3年12月16日","1868年1月10日","やぎ座","七赤金星","六白金星","丁卯","癸丑","乙未",1,"七赤金星（立春前・前年基準）","丁卯"],
+        ["幸田露伴","明治・大正","慶応3年7月23日","1867年8月22日","しし座","七赤金星","二黒土星","丁卯","戊申","甲戌",1,"七赤金星","丁卯"],
+        ["坪内逍遥","明治・大正","安政6年5月22日","1859年6月22日","かに座","六白金星","一白水星","己未","庚午","辛卯",1,"六白金星","己未"],
+        ["二葉亭四迷","明治・大正","元治元年2月28日","1864年4月4日","おひつじ座","一白水星","七赤金星","甲子","丁卯","己亥",1,"一白水星","甲子"],
+        ["国木田独歩","明治・大正","明治4年7月15日","1871年8月30日","おとめ座","三碧木星","八白土星","辛未","丙申","癸卯",1,"三碧木星","辛未"],
+        ["泉鏡花","明治・大正","明治6年11月4日","1873年11月4日","さそり座","一白水星","九紫火星","癸酉","壬戌","庚申",1,"一白水星","癸酉"],
+        ["永井荷風","明治・大正","明治12年12月3日","1879年12月3日","いて座","四緑木星","八白土星","己卯","乙亥","庚申",1,"四緑木星","己卯"],
+        ["北原白秋","明治・大正","明治18年1月25日","1885年1月25日","みずがめ座","八白土星","九紫火星","甲申","丁丑","庚辰",1,"八白土星（立春前・前年基準）","甲申"],
+        ["谷崎潤一郎","明治・大正","明治19年7月24日","1886年7月24日","しし座","六白金星","九紫火星","丙戌","乙未","乙酉",1,"六白金星","丙戌"],
+        ["柳田國男","明治・大正","明治8年7月31日","1875年7月31日","しし座","八白土星","六白金星","乙亥","癸未","甲午",1,"八白土星","乙亥"],
+        ["折口信夫","明治・大正","明治20年2月11日","1887年2月11日","みずがめ座","五黄土星","二黒土星","丁亥","壬寅","丁未",1,"五黄土星","丁亥"],
+        ["岡倉天心","明治・大正","文久2年12月26日","1863年2月14日","みずがめ座","二黒土星","二黒土星","癸亥","甲寅","甲辰",1,"二黒土星","癸亥"],
+        ["横山大観","明治・大正","明治元年9月18日","1868年11月2日","さそり座","六白金星","六白金星","戊辰","壬戌","壬辰",1,"六白金星","戊辰"],
+        ["竹内栖鳳","明治・大正","元治元年11月22日","1864年12月20日","いて座","一白水星","七赤金星","甲子","丙子","己未",1,"一白水星","甲子"],
+        ["上村松園","明治・大正","明治8年4月23日","1875年4月23日","おうし座","八白土星","九紫火星","乙亥","庚辰","乙卯",1,"八白土星","乙亥"],
+        ["黒田清輝","明治・大正","慶応2年6月29日","1866年8月9日","しし座","八白土星","五黄土星","丙寅","丙申","丙辰",1,"八白土星","丙寅"],
+        ["藤田嗣治","明治・大正","明治19年11月27日","1886年11月27日","いて座","六白金星","五黄土星","丙戌","己亥","辛卯",1,"六白金星","丙戌"],
+        ["高村光太郎","明治・大正","明治16年3月13日","1883年3月13日","うお座","九紫火星","四緑木星","癸未","乙卯","丙辰",1,"九紫火星","癸未"],
+        ["高村智恵子","明治・大正","明治19年5月20日","1886年5月20日","おうし座","六白金星","二黒土星","丙戌","癸巳","庚辰",1,"六白金星","丙戌"],
+        ["滝廉太郎","明治・大正","明治12年8月24日","1879年8月24日","おとめ座","四緑木星","二黒土星","己卯","壬申","己卯",1,"四緑木星","己卯"],
+        ["山田耕筰","明治・大正","明治19年6月9日","1886年6月9日","ふたご座","六白金星","一白水星","丙戌","甲午","庚子",1,"六白金星","丙戌"],
+        ["竹久夢二","明治・大正","明治17年9月16日","1884年9月16日","おとめ座","八白土星","四緑木星","甲申","癸酉","己巳",1,"八白土星","甲申"],
+        ["松井須磨子","明治・大正","明治19年3月8日","1886年3月8日","うお座","六白金星","四緑木星","丙戌","辛卯","丁卯",1,"六白金星","丙戌"],
+        ["昭和天皇","昭和（1964年頃まで）","明治34年4月29日","1901年4月29日","おうし座","九紫火星","三碧木星","辛丑","壬辰","丁丑",1,"九紫火星","辛丑"],
+        ["香淳皇后","昭和（1964年頃まで）","明治36年3月6日","1903年3月6日","うお座","七赤金星","七赤金星","癸卯","乙卯","癸巳",1,"七赤金星","癸卯"],
+        ["浜口雄幸","昭和（1964年頃まで）","明治3年4月1日（旧暦）","1870年5月1日","おうし座","四緑木星","六白金星","庚午","庚辰","丁酉",1,"四緑木星","庚午"],
+        ["近衛文麿","昭和（1964年頃まで）","明治24年10月12日","1891年10月12日","てんびん座","一白水星","九紫火星","辛卯","戊戌","辛未",1,"一白水星","辛卯"],
+        ["東條英機","昭和（1964年頃まで）","明治17年12月30日","1884年12月30日","やぎ座","八白土星","一白水星","甲申","丙子","甲寅",1,"八白土星","甲申"],
+        ["山本五十六","昭和（1964年頃まで）","明治17年4月4日","1884年4月4日","おひつじ座","八白土星","一白水星","甲申","丁卯","甲申",1,"八白土星","甲申"],
+        ["米内光政","昭和（1964年頃まで）","明治13年3月2日","1880年3月2日","うお座","三碧木星","五黄土星","庚辰","戊寅","庚寅",1,"三碧木星","庚辰"],
+        ["鈴木貫太郎","昭和（1964年頃まで）","慶応3年12月24日（旧暦）","1868年1月18日","やぎ座","七赤金星","六白金星","丁卯","癸丑","癸卯",1,"七赤金星（立春前・前年基準）","丁卯"],
+        ["栗林忠道","昭和（1964年頃まで）","明治24年7月7日","1891年7月7日","かに座","一白水星","三碧木星","辛卯","乙未","甲午",1,"一白水星","辛卯"],
+        ["石原莞爾","昭和（1964年頃まで）","明治22年1月18日","1889年1月18日","やぎ座","四緑木星","六白金星","戊子","乙丑","甲午",1,"四緑木星（立春前・前年基準）","戊子"],
+        ["杉原千畝","昭和（1964年頃まで）","明治33年1月1日","1900年1月1日","やぎ座","二黒土星","一白水星","己亥","丙子","甲戌",1,"二黒土星（立春前・前年基準）","己亥"],
+        ["吉田茂","昭和（1964年頃まで）","明治11年9月22日","1878年9月22日","おとめ座","五黄土星","四緑木星","戊寅","辛酉","癸卯",1,"五黄土星","戊寅"],
+        ["白洲次郎","昭和（1964年頃まで）","明治35年2月17日","1902年2月17日","みずがめ座","八白土星","二黒土星","壬寅","壬寅","辛未",1,"八白土星","壬寅"],
+        ["白洲正子","昭和（1964年頃まで）","明治43年1月7日","1910年1月7日","やぎ座","一白水星","六白金星","己酉","丁丑","壬申",1,"一白水星（立春前・前年基準）","己酉"],
+        ["鳩山一郎","昭和（1964年頃まで）","明治16年1月1日","1883年1月1日","やぎ座","一白水星","七赤金星","壬午","壬子","乙巳",1,"一白水星（立春前・前年基準）","壬午"],
+        ["岸信介","昭和（1964年頃まで）","明治29年11月13日","1896年11月13日","さそり座","五黄土星","二黒土星","丙申","己亥","庚午",1,"五黄土星","丙申"],
+        ["池田勇人","昭和（1964年頃まで）","明治32年12月3日","1899年12月3日","いて座","二黒土星","二黒土星","己亥","乙亥","乙巳",1,"二黒土星","己亥"],
+        ["佐藤栄作","昭和（1964年頃まで）","明治34年3月27日","1901年3月27日","おひつじ座","九紫火星","四緑木星","辛丑","辛卯","甲辰",1,"九紫火星","辛丑"],
+        ["松下幸之助","昭和（1964年頃まで）","明治27年11月27日","1894年11月27日","いて座","七赤金星","八白土星","甲午","乙亥","癸酉",1,"七赤金星","甲午"],
+        ["本田宗一郎","昭和（1964年頃まで）","明治39年11月17日","1906年11月17日","さそり座","四緑木星","八白土星","丙午","己亥","乙丑",1,"四緑木星","丙午"],
+        ["藤沢武夫","昭和（1964年頃まで）","明治43年11月10日","1910年11月10日","さそり座","九紫火星","五黄土星","庚戌","丁亥","己卯",1,"九紫火星","庚戌"],
+        ["井深大","昭和（1964年頃まで）","明治41年4月11日","1908年4月11日","おひつじ座","二黒土星","九紫火星","戊申","丙辰","丙申",1,"二黒土星","戊申"],
+        ["盛田昭夫","昭和（1964年頃まで）","大正10年1月26日","1921年1月26日","みずがめ座","八白土星","九紫火星","庚申","己丑","己丑",1,"八白土星（立春前・前年基準）","庚申"],
+        ["出光佐三","昭和（1964年頃まで）","明治18年8月22日","1885年8月22日","しし座","七赤金星","二黒土星","乙酉","甲申","己酉",1,"七赤金星","乙酉"],
+        ["吉田忠雄","昭和（1964年頃まで）","明治41年9月19日","1908年9月19日","おとめ座","二黒土星","四緑木星","戊申","辛酉","丁丑",1,"二黒土星","戊申"],
+        ["五島慶太","昭和（1964年頃まで）","明治15年4月18日","1882年4月18日","おひつじ座","一白水星","六白金星","壬午","甲辰","丁亥",1,"一白水星","壬午"],
+        ["正力松太郎","昭和（1964年頃まで）","明治18年5月22日","1885年5月22日","ふたご座","七赤金星","五黄土星","乙酉","辛巳","丁丑",1,"七赤金星","乙酉"],
+        ["湯川秀樹","昭和（1964年頃まで）","明治40年1月23日","1907年1月23日","みずがめ座","四緑木星","六白金星","丙午","辛丑","壬申",1,"四緑木星（立春前・前年基準）","丙午"],
+        ["朝永振一郎","昭和（1964年頃まで）","明治39年3月31日","1906年3月31日","おひつじ座","四緑木星","七赤金星","丙午","辛卯","甲戌",1,"四緑木星","丙午"],
+        ["仁科芳雄","昭和（1964年頃まで）","明治23年12月6日","1890年12月6日","いて座","二黒土星","二黒土星","庚寅","丁亥","辛酉",1,"二黒土星","庚寅"],
+        ["糸川英夫","昭和（1964年頃まで）","明治45年7月20日","1912年7月20日","かに座","七赤金星","三碧木星","壬子","丁未","丁酉",1,"七赤金星","壬子"],
+        ["太宰治","昭和（1964年頃まで）","明治42年6月19日","1909年6月19日","ふたご座","一白水星","四緑木星","己酉","庚午","庚戌",1,"一白水星","己酉"],
+        ["川端康成","昭和（1964年頃まで）","明治32年6月14日","1899年6月14日","ふたご座","二黒土星","七赤金星","己亥","庚午","癸丑",1,"二黒土星","己亥"],
+        ["三島由紀夫","昭和（1964年頃まで）","大正14年1月14日","1925年1月14日","やぎ座","四緑木星","六白金星","甲子","丁丑","戊戌",1,"四緑木星（立春前・前年基準）","甲子"],
+        ["坂口安吾","昭和（1964年頃まで）","明治39年10月20日","1906年10月20日","てんびん座","四緑木星","九紫火星","丙午","戊戌","丁酉",1,"四緑木星","丙午"],
+        ["江戸川乱歩","昭和（1964年頃まで）","明治27年10月21日","1894年10月21日","てんびん座","七赤金星","九紫火星","甲午","甲戌","丙申",1,"七赤金星","甲午"],
+        ["横溝正史","昭和（1964年頃まで）","明治35年5月24日","1902年5月24日","ふたご座","八白土星","八白土星","壬寅","乙巳","丁未",1,"八白土星","壬寅"],
+        ["松本清張","昭和（1964年頃まで）","明治42年12月21日","1909年12月21日","いて座","一白水星","七赤金星","己酉","丙子","乙卯",1,"一白水星","己酉"],
+        ["司馬遼太郎","昭和（1964年頃まで）","大正12年8月7日","1923年8月7日","しし座","五黄土星","六白金星","癸亥","己未","壬子",1,"五黄土星","癸亥"],
+        ["吉川英治","昭和（1964年頃まで）","明治25年8月11日","1892年8月11日","しし座","九紫火星","八白土星","壬辰","戊申","乙亥",1,"九紫火星","壬辰"],
+        ["山本周五郎","昭和（1964年頃まで）","明治36年6月22日","1903年6月22日","かに座","七赤金星","四緑木星","癸卯","戊午","辛巳",1,"七赤金星","癸卯"],
+        ["林芙美子","昭和（1964年頃まで）","明治36年12月31日","1903年12月31日","やぎ座","七赤金星","七赤金星","癸卯","甲子","癸巳",1,"七赤金星","癸卯"],
+        ["壺井栄","昭和（1964年頃まで）","明治32年8月5日","1899年8月5日","しし座","二黒土星","六白金星","己亥","辛未","乙巳",1,"二黒土星","己亥"],
+        ["金子みすゞ","昭和（1964年頃まで）","明治36年4月11日","1903年4月11日","おひつじ座","七赤金星","六白金星","癸卯","丙辰","己巳",1,"七赤金星","癸卯"],
+        ["中原中也","昭和（1964年頃まで）","明治40年4月29日","1907年4月29日","おうし座","三碧木星","三碧木星","丁未","甲辰","戊申",1,"三碧木星","丁未"],
+        ["萩原朔太郎","昭和（1964年頃まで）","明治19年11月1日","1886年11月1日","さそり座","六白金星","六白金星","丙戌","戊戌","乙丑",1,"六白金星","丙戌"],
+        ["棟方志功","昭和（1964年頃まで）","明治36年9月5日","1903年9月5日","おとめ座","七赤金星","二黒土星","癸卯","庚申","丙申",1,"七赤金星","癸卯"],
+        ["岡本太郎","昭和（1964年頃まで）","明治44年2月26日","1911年2月26日","うお座","八白土星","二黒土星","辛亥","庚寅","丁卯",1,"八白土星","辛亥"],
+        ["東山魁夷","昭和（1964年頃まで）","明治41年7月8日","1908年7月8日","かに座","二黒土星","六白金星","戊申","己未","甲子",1,"二黒土星","戊申"],
+        ["黒澤明","昭和（1964年頃まで）","明治43年3月23日","1910年3月23日","おひつじ座","九紫火星","四緑木星","庚戌","己卯","丁亥",1,"九紫火星","庚戌"],
+        ["小津安二郎","昭和（1964年頃まで）","明治36年12月12日","1903年12月12日","いて座","七赤金星","七赤金星","癸卯","甲子","甲戌",1,"七赤金星","癸卯"],
+        ["溝口健二","昭和（1964年頃まで）","明治31年5月16日","1898年5月16日","おうし座","三碧木星","二黒土星","戊戌","丁巳","己卯",1,"三碧木星","戊戌"],
+        ["円谷英二","昭和（1964年頃まで）","明治34年7月7日","1901年7月7日","かに座","九紫火星","九紫火星","辛丑","乙未","丙戌",1,"九紫火星","辛丑"],
+        ["三船敏郎","昭和（1964年頃まで）","大正9年4月1日","1920年4月1日","おひつじ座","八白土星","一白水星","庚申","己卯","己丑",1,"八白土星","庚申"],
+        ["原節子","昭和（1964年頃まで）","大正9年6月17日","1920年6月17日","ふたご座","八白土星","七赤金星","庚申","壬午","丙午",1,"八白土星","庚申"],
+        ["田中絹代","昭和（1964年頃まで）","明治42年11月29日","1909年11月29日","いて座","一白水星","八白土星","己酉","乙亥","癸巳",1,"一白水星","己酉"],
+        ["美空ひばり","昭和（1964年頃まで）","昭和12年5月29日","1937年5月29日","ふたご座","九紫火星","二黒土星","丁丑","乙巳","丙辰",1,"九紫火星","丁丑"],
+        ["笠置シヅ子","昭和（1964年頃まで）","大正3年8月25日","1914年8月25日","おとめ座","五黄土星","五黄土星","甲寅","壬申","癸未",1,"五黄土星","甲寅"],
+        ["古賀政男","昭和（1964年頃まで）","明治37年11月18日","1904年11月18日","さそり座","六白金星","五黄土星","甲辰","乙亥","丙辰",1,"六白金星","甲辰"],
+        ["服部良一","昭和（1964年頃まで）","明治40年10月1日","1907年10月1日","てんびん座","三碧木星","七赤金星","丁未","己酉","癸未",1,"三碧木星","丁未"],
+        ["坂本九","昭和（1964年頃まで）","昭和16年12月10日","1941年12月10日","いて座","五黄土星","一白水星","辛巳","庚子","壬辰",1,"五黄土星","辛巳"],
+        ["手塚治虫","昭和（1964年頃まで）","昭和3年11月3日","1928年11月3日","さそり座","九紫火星","六白金星","戊辰","壬戌","丁未",1,"九紫火星","戊辰"],
+        ["長谷川町子","昭和（1964年頃まで）","大正9年1月30日","1920年1月30日","みずがめ座","九紫火星","三碧木星","己未","丁丑","丁亥",1,"九紫火星（立春前・前年基準）","己未"],
+        ["水木しげる","昭和（1964年頃まで）","大正11年3月8日","1922年3月8日","うお座","六白金星","四緑木星","壬戌","癸卯","乙亥",1,"六白金星","壬戌"],
+        ["石ノ森章太郎","昭和（1964年頃まで）","昭和13年1月25日","1938年1月25日","みずがめ座","九紫火星","三碧木星","丁丑","癸丑","丁巳",1,"九紫火星（立春前・前年基準）","丁丑"],
+        ["藤子・F・不二雄","昭和（1964年頃まで）","昭和8年12月1日","1933年12月1日","いて座","四緑木星","八白土星","癸酉","癸亥","辛丑",1,"四緑木星","癸酉"],
+        ["藤子不二雄Ⓐ","昭和（1964年頃まで）","昭和9年3月10日","1934年3月10日","うお座","三碧木星","四緑木星","甲戌","丁卯","庚辰",1,"三碧木星","甲戌"],
+        ["金栗四三","昭和（1964年頃まで）","明治24年8月20日","1891年8月20日","しし座","一白水星","二黒土星","辛卯","丙申","戊寅",1,"一白水星","辛卯"],
+        ["田畑政治","昭和（1964年頃まで）","明治31年10月15日","1898年10月15日","てんびん座","三碧木星","六白金星","戊戌","壬戌","辛亥",1,"三碧木星","戊戌"],
+        ["人見絹枝","昭和（1964年頃まで）","明治40年1月1日","1907年1月1日","やぎ座","四緑木星","七赤金星","丙午","庚子","庚戌",1,"四緑木星（立春前・前年基準）","丙午"],
+        ["前畑秀子","昭和（1964年頃まで）","大正3年5月20日","1914年5月20日","おうし座","五黄土星","八白土星","甲寅","己巳","丙午",1,"五黄土星","甲寅"],
+        ["織田幹雄","昭和（1964年頃まで）","明治38年3月30日","1905年3月30日","おひつじ座","五黄土星","一白水星","乙巳","己卯","戊辰",1,"五黄土星","乙巳"],
+        ["南部忠平","昭和（1964年頃まで）","明治37年5月24日","1904年5月24日","ふたご座","六白金星","二黒土星","甲辰","己巳","戊午",1,"六白金星","甲辰"],
+        ["西竹一","昭和（1964年頃まで）","明治35年7月12日","1902年7月12日","かに座","八白土星","六白金星","壬寅","丁未","丙申",1,"八白土星","壬寅"],
+        ["古橋廣之進","昭和（1964年頃まで）","昭和3年9月16日","1928年9月16日","おとめ座","九紫火星","七赤金星","戊辰","辛酉","己未",1,"九紫火星","戊辰"],
+        ["双葉山","昭和（1964年頃まで）","明治45年2月9日","1912年2月9日","みずがめ座","七赤金星","八白土星","壬子","壬寅","乙卯",1,"七赤金星","壬子"],
+        ["大鵬幸喜","昭和（1964年頃まで）","昭和15年5月29日","1940年5月29日","ふたご座","六白金星","二黒土星","庚辰","辛巳","壬申",1,"六白金星","庚辰"],
+        ["沢村栄治","昭和（1964年頃まで）","大正6年2月1日","1917年2月1日","みずがめ座","三碧木星","三碧木星","丙辰","辛丑","甲戌",1,"三碧木星（立春前・前年基準）","丙辰"],
+        ["川上哲治","昭和（1964年頃まで）","大正9年3月23日","1920年3月23日","おひつじ座","八白土星","一白水星","庚申","己卯","庚辰",1,"八白土星","庚申"],
+        ["長嶋茂雄","昭和（1964年頃まで）","昭和11年2月20日","1936年2月20日","うお座","一白水星","八白土星","丙子","庚寅","壬申",1,"一白水星","丙子"],
+        ["大松博文","昭和（1964年頃まで）","大正10年2月12日","1921年2月12日","みずがめ座","七赤金星","八白土星","辛酉","庚寅","丙午",1,"七赤金星","辛酉"],
+        ["河西昌枝","昭和（1964年頃まで）","昭和8年7月14日","1933年7月14日","かに座","四緑木星","三碧木星","癸酉","己未","辛巳",1,"四緑木星","癸酉"],
+        ["円谷幸吉","昭和（1964年頃まで）","昭和15年5月13日","1940年5月13日","おうし座","六白金星","二黒土星","庚辰","辛巳","丙辰",1,"六白金星","庚辰"],
+        ["三宅義信","昭和（1964年頃まで）","昭和14年11月24日","1939年11月24日","いて座","七赤金星","八白土星","己卯","乙亥","乙丑",1,"七赤金星","己卯"],
+        ["遠藤幸雄","昭和（1964年頃まで）","昭和12年1月18日","1937年1月18日","やぎ座","一白水星","六白金星","丙子","辛丑","乙巳",1,"一白水星（立春前・前年基準）","丙子"],
+        ["神永昭夫","昭和（1964年頃まで）","昭和11年12月19日","1936年12月19日","いて座","一白水星","七赤金星","丙子","庚子","乙亥",1,"一白水星","丙子"],
+        ["猪熊功","昭和（1964年頃まで）","昭和13年2月4日","1938年2月4日","みずがめ座","八白土星","二黒土星","戊寅","甲寅","丁卯",1,"八白土星（立春境界）","戊寅（立春境界）"]
+      ];
+      function compatEntry(r, i) {
+        var exact = r[10] === 1;
+        var estimated = r[11].indexOf("（推定）") >= 0 || r[12].indexOf("（推定）") >= 0;
+        var uncertain = r[11].indexOf("立春前後の可能性") >= 0;
+        function displayNote(note, value) {
+          return (note === value || note === value + "（月日不明）") ? value : note;
+        }
+        return {
+          index: i, name: r[0], era: r[1], birth: r[2] + " ／ " + r[3], birthGreg: r[3],
+          exact: exact, simple: !exact, estimated: estimated,
+          simpleLabel: exact ? null
+            : estimated ? "生年推定・月日不明のため簡易診断"
+            : uncertain ? "生年月日の詳細が不確かなため簡易診断"
+            : "月日不明のため簡易診断",
+          simpleDetail: exact ? ""
+            : "本命星（" + r[11] + "）と年柱（" + r[12] + "）だけで計算し、35点満点を100点に換算します。星座・月命星・月柱・日柱は不明のため対象外です。",
+          display: { honmei: displayNote(r[11], r[5]), yearPillar: displayNote(r[12], r[7]) },
+          chart: {
+            zodiac: r[4] || null, honmei: r[5], getsumei: r[6] || null,
+            yearPillar: r[7], monthPillar: r[8] || null, dayPillar: r[9] || null
+          }
+        };
+      }
+      var HIST_PEOPLE = COMPAT_DATA.map(compatEntry);
+
+      var ELEMENT_NAMES = ["木", "火", "土", "金", "水"]; // 相生の順: 木→火→土→金→水→木
+      function stemElement(stem) { return Math.floor(STEMS.indexOf(stem) / 2); }
+      function starElement(star) {
+        var map = { "木": 0, "火": 1, "土": 2, "金": 3, "水": 4 };
+        for (var i = 0; i < star.length; i++) if (star[i] in map) return map[star[i]];
+        return 2;
+      }
+      function elementRelation(a, b) {
+        if (a === b) return "same";
+        if ((a + 1) % 5 === b) return "a-generates-b";
+        if ((b + 1) % 5 === a) return "b-generates-a";
+        if ((a + 2) % 5 === b) return "a-controls-b";
+        return "b-controls-a";
+      }
+      function inPairs(pairs, a, b) {
+        return pairs.some(function (pr) {
+          return (pr[0] === a && pr[1] === b) || (pr[0] === b && pr[1] === a);
+        });
+      }
+      // 地支同士の関係。ratio は満点に対する割合。
+      function branchRelation(aChar, bChar) {
+        var a = BRANCHES.indexOf(aChar), b = BRANCHES.indexOf(bChar);
+        if (a === b) {
+          if ([4, 6, 9, 11].indexOf(a) >= 0) return { label: "自刑（同じ地支）", ratio: 0.56, reading: "同じ地支で自刑の関係。似た者同士でぶつかりやすく、自分の課題を相手に映して見がちです。" };
+          return { label: "同じ地支", ratio: 0.72, reading: "同じ地支同士。感覚が近く、言葉にしなくても通じ合うところがあります。" };
+        }
+        if (inPairs([[0,1],[2,11],[3,10],[4,9],[5,8],[6,7]], a, b))
+          return { label: "六合", ratio: 1, reading: "地支が六合で結ばれています。自然と引き合い、一緒にいると落ち着く組み合わせです。" };
+        var sangou = [[8,0,4],[11,3,7],[2,6,10],[5,9,1]];
+        for (var i = 0; i < sangou.length; i++) {
+          if (sangou[i].indexOf(a) >= 0 && sangou[i].indexOf(b) >= 0)
+            return { label: "三合", ratio: 0.88, reading: "地支が三合の組み合わせ。同じ方向を向いて力を合わせやすく、チームとして強い二人です。" };
+        }
+        if (Math.abs(a - b) === 6)
+          return { label: "冲", ratio: 0.24, reading: "地支が冲で向かい合っています。価値観の違いが刺激になり、変化のきっかけをくれる相手です。距離感の取り方が鍵です。" };
+        var keiGroups = [[2,5,8],[1,10,7]];
+        var isKei = (a === 0 && b === 3) || (a === 3 && b === 0) ||
+          keiGroups.some(function (g) { return g.indexOf(a) >= 0 && g.indexOf(b) >= 0; });
+        if (isKei)
+          return { label: "刑", ratio: 0.32, reading: "地支が刑の関係。遠慮のない言い合いになりやすい分、本音で向き合えば絆が深まります。" };
+        if (inPairs([[0,7],[1,6],[2,5],[3,4],[8,11],[9,10]], a, b))
+          return { label: "害", ratio: 0.4, reading: "地支が害の関係。すれ違いが起きやすいので、気持ちを言葉にして伝えることが大切です。" };
+        return { label: "通常の関係", ratio: 0.6, reading: "地支は穏やかな関係。大きな波はなく、付き合い方次第で育てていける組み合わせです。" };
+      }
+      function zodiacElement(zodiac) {
+        if (["おひつじ座", "しし座", "いて座"].indexOf(zodiac) >= 0) return "火";
+        if (["おうし座", "おとめ座", "やぎ座"].indexOf(zodiac) >= 0) return "土";
+        if (["ふたご座", "てんびん座", "みずがめ座"].indexOf(zodiac) >= 0) return "風";
+        return "水";
+      }
+
+      function compatScore(a, b, aName, bName, simpleLabel) {
+        var parts = [];
+        function unavailable(label, mine, theirs) {
+          parts.push({ label: label, mine: mine || "不明", theirs: theirs || "不明", pts: null, max: 0, note: "月日不明のため対象外", reading: "", ratio: null });
+        }
+        // 日干の関係 25点
+        if (a.dayPillar && b.dayPillar) {
+          var aStem = a.dayPillar[0], bStem = b.dayPillar[0];
+          var aEl = stemElement(aStem), bEl = stemElement(bStem);
+          var stemPts, stemNote, stemReading;
+          if (Math.abs(STEMS.indexOf(aStem) - STEMS.indexOf(bStem)) === 5) {
+            stemPts = 25; stemNote = "天干合（" + aStem + "と" + bStem + "）";
+            stemReading = "日干同士が天干合で結ばれています。理由なく惹かれ合う、強い引力のある組み合わせです。";
+          } else if (aStem === bStem) {
+            stemPts = 20; stemNote = "比和（同じ日干）";
+            stemReading = "日干が同じで、ものの見方や生き方の芯が似ています。共感しやすい反面、同じ弱点も共有します。";
+          } else {
+            var rel = elementRelation(aEl, bEl);
+            if (rel === "same") {
+              stemPts = 19; stemNote = "比和（同じ" + ELEMENT_NAMES[aEl] + "の五行）";
+              stemReading = "日干の五行が同じ比和の関係。対等な立場で並んで歩ける二人です。";
+            } else if (rel === "a-generates-b" || rel === "b-generates-a") {
+              stemPts = 23;
+              var giver = rel === "a-generates-b" ? aName : bName;
+              var receiver = rel === "a-generates-b" ? bName : aName;
+              stemNote = "相生（" + giver + "が" + receiver + "を生かす）";
+              stemReading = "日干が相生の関係で、" + giver + "の存在が" + receiver + "の力を自然に引き出します。";
+            } else {
+              stemPts = 9;
+              var controller = rel === "a-controls-b" ? aName : bName;
+              var controlled = rel === "a-controls-b" ? bName : aName;
+              stemNote = "相剋（" + controller + "が" + controlled + "を剋す）";
+              stemReading = "日干が相剋の関係。" + controller + "のペースに" + controlled + "が鍛えられる形で、主導権の取り合いには注意しつつ、互いを伸ばし合えます。";
+            }
+          }
+          parts.push({ label: "日干の関係", mine: aStem + "（" + ELEMENT_NAMES[aEl] + "）", theirs: bStem + "（" + ELEMENT_NAMES[bEl] + "）", pts: stemPts, max: 25, note: stemNote, reading: stemReading, ratio: stemPts / 25 });
+        } else unavailable("日干の関係", a.dayPillar && a.dayPillar[0], b.dayPillar && b.dayPillar[0]);
+
+        // 日支の関係 25点
+        if (a.dayPillar && b.dayPillar) {
+          var db = branchRelation(a.dayPillar[1], b.dayPillar[1]);
+          var dbPts = Math.round(25 * db.ratio);
+          parts.push({ label: "日支の関係", mine: a.dayPillar[1], theirs: b.dayPillar[1], pts: dbPts, max: 25, note: db.label, reading: db.reading, ratio: db.ratio });
+        } else unavailable("日支の関係", a.dayPillar && a.dayPillar[1], b.dayPillar && b.dayPillar[1]);
+
+        // 本命星の関係 20点
+        if (a.honmei && b.honmei) {
+          var aStarEl = starElement(a.honmei), bStarEl = starElement(b.honmei);
+          var starPts, starNote, starReading;
+          if (a.honmei === b.honmei) {
+            starPts = 17; starNote = "同じ本命星";
+            starReading = "本命星が同じで、人生のリズムや運気の波が重なりやすい二人です。良いときも悪いときも一緒に乗り越える形になります。";
+          } else {
+            var sRel = elementRelation(aStarEl, bStarEl);
+            if (sRel === "same") {
+              starPts = 16; starNote = "比和（同じ" + ELEMENT_NAMES[aStarEl] + "の五行）";
+              starReading = "本命星の五行が同じで、価値観の土台が似ています。無理のない付き合いができます。";
+            } else if (sRel === "a-generates-b" || sRel === "b-generates-a") {
+              starPts = 20;
+              var sGiver = sRel === "a-generates-b" ? aName : bName;
+              var sReceiver = sRel === "a-generates-b" ? bName : aName;
+              starNote = "相生（" + sGiver + "が" + sReceiver + "を生かす）";
+              starReading = "本命星が相生の関係。" + sGiver + "と一緒にいることで" + sReceiver + "の運気が巡りやすくなります。";
+            } else {
+              starPts = 8;
+              var sController = sRel === "a-controls-b" ? aName : bName;
+              var sControlled = sRel === "a-controls-b" ? bName : aName;
+              starNote = "相剋（" + sController + "が" + sControlled + "を剋す）";
+              starReading = "本命星が相剋の関係。ペースの違いに戸惑うこともありますが、その分、自分の殻を破るきっかけをくれる相手です。";
+            }
+          }
+          parts.push({ label: "本命星の関係", mine: a.honmei, theirs: b.honmei, pts: starPts, max: 20, note: starNote, reading: starReading, ratio: starPts / 20 });
+        } else unavailable("本命星の関係", a.honmei, b.honmei);
+
+        // 星座のエレメント 15点
+        if (a.zodiac && b.zodiac) {
+          var aZEl = zodiacElement(a.zodiac), bZEl = zodiacElement(b.zodiac);
+          var zodPts, zodNote, zodReading;
+          var pairKey = [aZEl, bZEl].sort().join("×");
+          if (a.zodiac === b.zodiac) {
+            zodPts = 15; zodNote = "同じ星座";
+            zodReading = "星座が同じで、好みや反応の仕方がよく似ています。分かり合える安心感があります。";
+          } else if (aZEl === bZEl) {
+            zodPts = 13; zodNote = "同じエレメント（" + aZEl + "）";
+            zodReading = "星座のエレメントが同じ" + aZEl + "同士。感性の方向がそろっていて、一緒にいて疲れにくい組み合わせです。";
+          } else if (pairKey === "火×風" || pairKey === "土×水") {
+            zodPts = 15; zodNote = aZEl + "×" + bZEl + "（相性のよい組み合わせ）";
+            zodReading = "星座のエレメントが" + aZEl + "と" + bZEl + "で、互いを活かし合う組み合わせ。会話や日常のテンポが合いやすい二人です。";
+          } else if (pairKey === "火×土" || pairKey === "水×風") {
+            zodPts = 10; zodNote = aZEl + "×" + bZEl;
+            zodReading = "星座のエレメントは" + aZEl + "と" + bZEl + "。違いはありますが、役割分担ができると噛み合います。";
+          } else {
+            zodPts = 6; zodNote = aZEl + "×" + bZEl + "（ぶつかりやすい組み合わせ）";
+            zodReading = "星座のエレメントが" + aZEl + "と" + bZEl + "で、感じ方の違いが出やすい組み合わせ。その違いが新しい視点をくれます。";
+          }
+          parts.push({ label: "星座の関係", mine: a.zodiac + "（" + aZEl + "）", theirs: b.zodiac + "（" + bZEl + "）", pts: zodPts, max: 15, note: zodNote, reading: zodReading, ratio: zodPts / 15 });
+        } else unavailable("星座の関係", a.zodiac, b.zodiac);
+
+        // 年支の関係 15点
+        if (a.yearPillar && b.yearPillar) {
+          var yb = branchRelation(a.yearPillar[1], b.yearPillar[1]);
+          var ybPts = Math.round(15 * yb.ratio);
+          parts.push({ label: "年支の関係", mine: a.yearPillar[1], theirs: b.yearPillar[1], pts: ybPts, max: 15, note: yb.label, reading: "年支は" + yb.label + "で、育ってきた環境や社会での立ち位置の相性を見ています。" + yb.reading, ratio: yb.ratio });
+        } else unavailable("年支の関係", a.yearPillar && a.yearPillar[1], b.yearPillar && b.yearPillar[1]);
+
+        var raw = 0, maxRaw = 0;
+        parts.forEach(function (part) { if (part.pts !== null) { raw += part.pts; maxRaw += part.max; } });
+        var score = maxRaw > 0 ? Math.round(raw / maxRaw * 100) : 0;
+        var band =
+          score >= 85 ? "強く引き合う相性" :
+          score >= 75 ? "とても良い相性" :
+          score >= 65 ? "良い相性" :
+          score >= 55 ? "ほどよい距離感の相性" :
+          score >= 45 ? "刺激し合う相性" : "学びの多い相性";
+        var available = parts.filter(function (part) { return part.pts !== null; });
+        var sorted = available.slice().sort(function (x, y) { return y.ratio - x.ratio; });
+        var sentences = [];
+        if (sorted.length) sentences.push(sorted[0].reading);
+        var weakest = sorted[sorted.length - 1];
+        if (weakest && weakest !== sorted[0] && weakest.ratio <= 0.45) sentences.push(weakest.reading);
+        if (maxRaw < 100) sentences.push((simpleLabel ? simpleLabel + "です。" : "月日が分からないため、使える項目だけの簡易診断です。") + "点数は" + maxRaw + "点満点を100点に換算しています。");
+        return { parts: parts, raw: raw, maxRaw: maxRaw, score: score, simple: maxRaw < 100, band: band, reading: sentences.join("") };
+      }
+
+      // ランキングはタイプ診断の80人（PEOPLE）の中から出す（相手の検索・選択は553人のまま）。
+      var RANKING_NAMES = {};
+      PEOPLE.forEach(function (p) { RANKING_NAMES[p[0]] = true; });
+      function compatRanking(myChart, myName) {
+        return HIST_PEOPLE.filter(function (entry) { return RANKING_NAMES[entry.name]; }).map(function (entry) {
+          var r = compatScore(myChart, entry.chart, myName, entry.name);
+          return { histIndex: entry.index, entry: entry, score: r.score, band: r.band };
+        }).sort(function (x, y) { return y.score - x.score || x.histIndex - y.histIndex; }).slice(0, 5);
+      }
+
+      // --- 相性診断の画面まわり ---
+      var compatMode = "person";
+      function fillMonthDay(prefix) {
+        var mSel = document.getElementById(prefix + "-month");
+        var dSel = document.getElementById(prefix + "-day");
+        for (var m = 1; m <= 12; m++) mSel.innerHTML += '<option value="' + m + '">' + m + "</option>";
+        for (var d = 1; d <= 31; d++) dSel.innerHTML += '<option value="' + d + '">' + d + "</option>";
+      }
+      fillMonthDay("a");
+      fillMonthDay("b");
+
+      // --- 相手の歴史人物553人の検索・選択 ---
+      var histSearch = document.getElementById("hist-search");
+      var histEraSel = document.getElementById("hist-era");
+      var histShowLimit = 30;
+      var selectedHistIndex = 0;
+      HIST_PEOPLE.forEach(function (entry) { if (entry.name === "直江兼続") selectedHistIndex = entry.index; });
+      (function populateHistEras() {
+        var eras = [];
+        HIST_PEOPLE.forEach(function (entry) { if (eras.indexOf(entry.era) < 0) eras.push(entry.era); });
+        var html = '<option value="">すべての時代（553人）</option>';
+        eras.forEach(function (era) {
+          var count = HIST_PEOPLE.filter(function (entry) { return entry.era === era; }).length;
+          html += '<option value="' + esc(era) + '">' + esc(era) + "（" + count + "人）</option>";
+        });
+        histEraSel.innerHTML = html;
+      })();
+      function diagBadge(entry) {
+        return entry.exact
+          ? '<span class="diag-badge full">フル診断</span>'
+          : '<span class="diag-badge simple">簡易診断' + (entry.estimated ? "・推定" : "") + "</span>";
+      }
+      function renderSelectedHist() {
+        var entry = HIST_PEOPLE[selectedHistIndex];
+        document.getElementById("selected-hist").innerHTML =
+          '<span class="sel-label">選択中の相手</span>' +
+          '<div class="sel-name">' + esc(entry.name) + " " + diagBadge(entry) + "</div>" +
+          "<p>" + esc(entry.era) + " ・ " + esc(entry.birth) + "</p>" +
+          (entry.simple
+            ? "<p><b>" + esc(entry.simpleLabel) + "</b>です。" + esc(entry.simpleDetail) + "</p>"
+            : "<p>年月日まで確定しているため、日干・日支・本命星・星座・年支のすべてで診断します。</p>");
+      }
+      function filteredHist() {
+        var q = histSearch.value.replace(/[\s　]/g, "");
+        var era = histEraSel.value;
+        return HIST_PEOPLE.filter(function (entry) {
+          return (!era || entry.era === era) && (!q || entry.name.replace(/[\s　]/g, "").indexOf(q) >= 0);
+        });
+      }
+      function candidateButton(entry) {
+        return '<li><button type="button" data-hist-index="' + entry.index + '" aria-pressed="' +
+          (entry.index === selectedHistIndex ? "true" : "false") + '">' +
+          '<span class="candidate-name">' + esc(entry.name) +
+          "<small>" + esc(entry.era) + " ・ " + esc(entry.birthGreg) + "</small></span>" +
+          diagBadge(entry) + "</button></li>";
+      }
+      function renderHistCandidates() {
+        var q = histSearch.value.replace(/[\s　]/g, "");
+        var era = histEraSel.value;
+        var box = document.getElementById("hist-candidates");
+        var countEl = document.getElementById("hist-count");
+        if (!q && !era) {
+          countEl.innerHTML = "<b>553人</b>（年月日確定365人・簡易診断188人）から選べます。名前で検索するか、時代を選んでください。";
+          var picks = ["直江兼続", "斎藤道三", "織田信長", "豊臣秀吉", "徳川家康", "坂本龍馬", "紫式部", "源義経"];
+          box.innerHTML = '<p class="hist-note">よく探される人物：</p><div class="quick-picks">' +
+            picks.map(function (name) {
+              var found = HIST_PEOPLE.filter(function (entry) { return entry.name === name; })[0];
+              return found ? '<button type="button" data-hist-index="' + found.index + '">' + esc(name) + "</button>" : "";
+            }).join("") + "</div>";
+        } else {
+          var list = filteredHist();
+          countEl.innerHTML = list.length
+            ? "<b>" + list.length + "人</b>見つかりました" + (list.length > histShowLimit ? "（先頭" + histShowLimit + "人を表示中）" : "") + "。名前を押して選んでください。"
+            : "見つかりませんでした。名前の一部を変えるか、時代を「すべての時代」にしてみてください。";
+          box.innerHTML = list.length
+            ? '<ul class="candidate-list">' + list.slice(0, histShowLimit).map(candidateButton).join("") + "</ul>" +
+              (list.length > histShowLimit
+                ? '<button type="button" class="ghost more-btn" id="hist-more">もっと表示する（残り' + (list.length - histShowLimit) + "人）</button>"
+                : "")
+            : "";
+          var more = document.getElementById("hist-more");
+          if (more) more.addEventListener("click", function () { histShowLimit += 40; renderHistCandidates(); });
+        }
+        var buttons = box.querySelectorAll("[data-hist-index]");
+        for (var i = 0; i < buttons.length; i++) {
+          buttons[i].addEventListener("click", function () {
+            selectHist(parseInt(this.getAttribute("data-hist-index"), 10));
+          });
+        }
+      }
+      function selectHist(index) {
+        selectedHistIndex = index;
+        renderSelectedHist();
+        var buttons = document.querySelectorAll("#hist-candidates [data-hist-index]");
+        for (var i = 0; i < buttons.length; i++) {
+          if (buttons[i].hasAttribute("aria-pressed")) {
+            buttons[i].setAttribute("aria-pressed",
+              parseInt(buttons[i].getAttribute("data-hist-index"), 10) === index ? "true" : "false");
+          }
+        }
+      }
+      histSearch.addEventListener("input", function () { histShowLimit = 30; renderHistCandidates(); });
+      histEraSel.addEventListener("change", function () { histShowLimit = 30; renderHistCandidates(); });
+      renderSelectedHist();
+      renderHistCandidates();
+
+      function setCompatMode(mode) {
+        compatMode = mode;
+        document.getElementById("mode-person").setAttribute("aria-pressed", mode === "person" ? "true" : "false");
+        document.getElementById("mode-hist").setAttribute("aria-pressed", mode === "hist" ? "true" : "false");
+        document.getElementById("b-person-card").hidden = mode !== "person";
+        document.getElementById("b-hist-card").hidden = mode !== "hist";
+      }
+      document.getElementById("mode-person").addEventListener("click", function () { setCompatMode("person"); });
+      document.getElementById("mode-hist").addEventListener("click", function () { setCompatMode("hist"); });
+
+      function showPanel(which) {
+        document.getElementById("panel-type").hidden = which !== "type";
+        document.getElementById("panel-compat").hidden = which !== "compat";
+        document.getElementById("tab-type").setAttribute("aria-selected", which === "type" ? "true" : "false");
+        document.getElementById("tab-compat").setAttribute("aria-selected", which === "compat" ? "true" : "false");
+        if (which === "compat" && !document.getElementById("a-year").value && document.getElementById("year").value) {
+          document.getElementById("a-year").value = document.getElementById("year").value;
+          document.getElementById("a-month").value = monthSel.value;
+          document.getElementById("a-day").value = daySel.value;
+        }
+      }
+      document.getElementById("tab-type").addEventListener("click", function () { showPanel("type"); });
+      document.getElementById("tab-compat").addEventListener("click", function () { showPanel("compat"); });
+
+      function showCompatError(msg) {
+        var el = document.getElementById("compat-error");
+        el.textContent = msg;
+        el.classList.toggle("show", !!msg);
+      }
+      function readCompatDate(prefix, label) {
+        var year = parseInt(document.getElementById(prefix + "-year").value, 10);
+        var month = parseInt(document.getElementById(prefix + "-month").value, 10);
+        var day = parseInt(document.getElementById(prefix + "-day").value, 10);
+        if (!year || year < 1000 || year > 2100) return { error: label + "の生まれた年を西暦で入れてください（例：1990）。" };
+        var dt = new Date(Date.UTC(year, month - 1, day));
+        if (dt.getUTCFullYear() !== year || dt.getUTCMonth() !== month - 1 || dt.getUTCDate() !== day) {
+          return { error: label + "の" + year + "年" + month + "月" + day + "日は存在しない日付です。日を確認してください。" };
+        }
+        return { year: year, month: month, day: day };
+      }
+      function chartChips(chart, display) {
+        display = display || {};
+        function chip(label, value) {
+          return '<span class="chip"><span>' + label + "</span><b>" + esc(value || "不明") + "</b></span>";
+        }
+        return chip("星座", display.zodiac || chart.zodiac) + chip("本命星", display.honmei || chart.honmei) +
+          chip("月命星", display.getsumei || chart.getsumei) + chip("年柱", display.yearPillar || chart.yearPillar) +
+          chip("月柱", display.monthPillar || chart.monthPillar) + chip("日柱", display.dayPillar || chart.dayPillar);
+      }
+      function compatTable(result, aName, bName) {
+        var rows = result.parts.map(function (part) {
+          if (part.pts === null) {
+            return '<tr class="unavailable"><th>' + part.label + "</th><td>" + esc(part.note) +
+              "（" + esc(aName) + " " + esc(part.mine) + " ／ " + esc(bName) + " " + esc(part.theirs) + '）</td><td class="pts">対象外</td></tr>';
+          }
+          var hit = part.ratio >= 0.8;
+          return '<tr class="' + (hit ? "hit" : "") + '"><th>' + part.label + "</th><td>" +
+            (hit ? '<span class="hit-mark">◎</span> ' : "") + esc(part.note) +
+            "（" + esc(aName) + " " + esc(part.mine) + " ／ " + esc(bName) + " " + esc(part.theirs) + '）</td>' +
+            '<td class="pts">' + part.pts + "／" + part.max + "点</td></tr>";
+        }).join("");
+        return '<table class="breakdown compat-table"><tbody>' + rows + "</tbody></table>";
+      }
+
+      function runCompat() {
+        var aDate = readCompatDate("a", "一人目");
+        if (aDate.error) { showCompatError(aDate.error); return; }
+        var aName = document.getElementById("a-name").value.trim() || "あなた";
+        var aChart = chartOf(aDate.year, aDate.month, aDate.day);
+        var bName, bChart, bMeta = "", bSimpleLabel = null, bDisplay = null;
+        if (compatMode === "person") {
+          var bDate = readCompatDate("b", "二人目");
+          if (bDate.error) { showCompatError(bDate.error); return; }
+          bName = document.getElementById("b-name").value.trim() || "お相手";
+          bChart = chartOf(bDate.year, bDate.month, bDate.day);
+        } else {
+          var entry = HIST_PEOPLE[selectedHistIndex];
+          bName = entry.name;
+          bChart = entry.chart;
+          bMeta = entry.era + " ・ " + entry.birth;
+          bSimpleLabel = entry.simple ? entry.simpleLabel : null;
+          bDisplay = entry.display || null;
+        }
+        showCompatError("");
+        var result = compatScore(aChart, bChart, aName, bName, bSimpleLabel);
+
+        var html =
+          '<section class="card compat-hero">' +
+          '<span class="member-badge">会員限定コンテンツ（試作品では全表示）</span>' +
+          '<h2 class="compat-names serif">' + esc(aName) + '<span class="cross">×</span>' + esc(bName) + "</h2>" +
+          (bMeta ? '<p class="meta">' + esc(bMeta) + "</p>" : "") +
+          '<p class="compat-score">相性スコア<br><b>' + result.score + "</b> 点 ／ 100点</p>" +
+          '<p class="compat-band">' + esc(result.band) + "</p>" +
+          (result.simple ? '<p class="simple-note">' + esc(bSimpleLabel || "月日不明のため簡易診断") + "です（" + result.raw + "点 ／ " + result.maxRaw + "点満点を100点に換算）</p>" : "") +
+          '<p class="compat-reading">' + esc(result.reading) + "</p>" +
+          "</section>" +
+          '<section class="card"><h2>二人の星回り</h2><div class="chart-rows">' +
+          '<div class="chart-row"><h3>' + esc(aName) + '</h3><div class="chips">' + chartChips(aChart) + "</div></div>" +
+          '<div class="chart-row"><h3>' + esc(bName) + '</h3><div class="chips">' + chartChips(bChart, bDisplay) + "</div></div>" +
+          "</div></section>" +
+          '<section class="card"><h2>相性の内訳</h2>' + compatTable(result, aName, bName) + "</section>";
+
+        if (compatMode === "hist") {
+          var ranking = compatRanking(aChart, aName);
+          html += '<section class="card"><h2>' + esc(aName) + "と相性のいい歴史人物ランキング</h2>" +
+            '<p class="hist-note" style="margin:0 0 12px;">タイプ診断の80人の中での上位5人です。名前を押すとその人との相性を表示します。相手を名前で検索して選ぶときは、553人から選べます。</p>' +
+            '<ol class="ranking-list">' +
+            ranking.map(function (r, i) {
+              return '<li><button type="button" data-hist-index="' + r.histIndex + '">' +
+                '<span class="ranking-rank">第' + (i + 1) + "位</span>" +
+                '<span class="ranking-name">' + esc(r.entry.name) + "<small>" + esc(r.entry.era) + " ・ " + esc(r.band) + "</small></span>" +
+                '<span class="ranking-score">' + r.score + "<small> 点</small></span>" +
+                "</button></li>";
+            }).join("") +
+            "</ol></section>";
+        }
+
+        var box = document.getElementById("compat-result");
+        box.innerHTML = html;
+        box.classList.remove("show");
+        void box.offsetWidth;
+        box.classList.add("show");
+        var rankButtons = box.querySelectorAll(".ranking-list button");
+        for (var i = 0; i < rankButtons.length; i++) {
+          rankButtons[i].addEventListener("click", function () {
+            var idx = parseInt(this.getAttribute("data-hist-index"), 10);
+            histSearch.value = HIST_PEOPLE[idx].name;
+            histEraSel.value = "";
+            histShowLimit = 30;
+            renderHistCandidates();
+            selectHist(idx);
+            runCompat();
+          });
+        }
+        box.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      document.getElementById("compat-diagnose").addEventListener("click", runCompat);
+      document.getElementById("compat-random").addEventListener("click", function () {
+        function fillRandom(prefix) {
+          document.getElementById(prefix + "-year").value = 1950 + Math.floor(Math.random() * 61);
+          document.getElementById(prefix + "-month").value = 1 + Math.floor(Math.random() * 12);
+          document.getElementById(prefix + "-day").value = 1 + Math.floor(Math.random() * 28);
+        }
+        fillRandom("a");
+        if (compatMode === "person") fillRandom("b");
+        runCompat();
+      });
+    </script>
+  </body>
+</html>
