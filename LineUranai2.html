@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>さやこちょっぱや占いぷろぐらむ</title>
+<link rel="icon" type="image/png" href="./favicon-96x96.png" sizes="96x96" />
+<link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+<link rel="shortcut icon" href="./favicon.ico" />
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-title" content="MyWebSite" />
+<link rel="manifest" href="./site.webmanifest" />
+  <style>
+    body {
+      font-family: sans-serif;
+      background: #fdcac3;
+      text-align: center;
+      padding: 24px 12px 40px;
+      color: #5a3a3a;
+      margin: 0;
+    }
+    h1 { font-size: 24px; }
+    .panel {
+      background: white;
+      border-radius: 20px;
+      padding: 20px;
+      max-width: 720px;
+      margin: 20px auto;
+      box-shadow: 0 4px 12px #ddd;
+      text-align: left;
+      box-sizing: border-box;
+    }
+    .panel h2 { margin-top: 0; font-size: 20px; }
+    .panel h3 { margin-bottom: 6px; }
+    .person { border: 2px solid #f3d9d4; border-radius: 16px; padding: 14px; margin: 12px 0; }
+    .person h3 { margin-top: 0; }
+    label { display: block; margin: 10px 0 4px; font-weight: bold; font-size: 14px; }
+    input, select {
+      width: 100%; box-sizing: border-box; padding: 10px; font-size: 16px;
+      border: 1px solid #d8b8b2; border-radius: 10px; background: #fffaf8; color: #5a3a3a;
+    }
+    .latlon { display: flex; gap: 10px; }
+    .latlon > div { flex: 1; }
+    .note { font-size: 12px; color: #8a6a64; line-height: 1.6; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 8px 0 16px; }
+    th, td { border-bottom: 1px solid #f0ddd9; padding: 6px 4px; text-align: left; }
+    th { background: #fff3f0; }
+    ul.compact { margin: 6px 0 16px; padding-left: 20px; font-size: 14px; line-height: 1.8; }
+    .card {
+      background: white;
+      border-radius: 20px;
+      padding: 24px;
+      max-width: 720px;
+      margin: 20px auto;
+      box-shadow: 0 4px 12px #ddd;
+      display: flex;
+      align-items: flex-start;
+      gap: 28px;
+      text-align: left;
+      box-sizing: border-box;
+    }
+    .card img { width: 150px; flex-shrink: 0; }
+    button {
+      background: #ffd86b;
+      border: none;
+      border-radius: 999px;
+      padding: 14px 24px;
+      font-size: 18px;
+      cursor: pointer;
+      color: #5a3a3a;
+    }
+    button.small { font-size: 14px; padding: 8px 16px; }
+    .cardText { flex: 1; }
+    #historyList { font-size: 14px; line-height: 1.9; padding-left: 20px; }
+    @media (max-width: 560px) {
+      .card { flex-direction: column; align-items: center; gap: 12px; padding: 16px; }
+      .cardText { width: 100%; }
+      h1 { font-size: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <h1>🐣さやこちょっぱや占いぷろぐらむ🐣ver2.0試作</h1>
+  <p>今日の一枚を引いてみてね</p>
+
+  <button onclick="drawCard()">カードを引く</button>
+
+<div id="result"></div>
+<div id="runeResult"></div>
+<div id="ekiResult"></div>
+<div id="kamigamiResult"></div>
+
+<div class="panel" id="historyPanel">
+  <h2>🕰 カード履歴</h2>
+  <p class="note">過去に引いた分は名前だけ残ります（この端末のブラウザ内に保存）。今引いた分は上に画像で表示されます。</p>
+  <ul id="historyList"></ul>
+  <button class="small" onclick="clearHistory()">履歴を消す</button>
+</div>
+
+<div class="panel" id="chartPanel">
+  <h2>🔮 出生図・命式 計算</h2>
+  <p class="note">入力した生年月日などは、このブラウザの中だけで計算されます。どこにも送信・保存されません。出生時刻は日本時間（JST）として計算します。</p>
+
+  <div class="person" id="personA">
+    <h3>依頼者</h3>
+    <label>生年月日</label>
+    <input type="date" id="dateA">
+    <label>出生時刻（不明なら空欄）</label>
+    <input type="time" id="timeA">
+    <label>出生地（都道府県）</label>
+    <select id="prefA"></select>
+    <div class="latlon">
+      <div><label>緯度</label><input type="number" step="0.01" id="latA"></div>
+      <div><label>経度</label><input type="number" step="0.01" id="lonA"></div>
+    </div>
+  </div>
+
+  <div class="person" id="personB">
+    <h3>お相手（空欄でもOK）</h3>
+    <label>生年月日</label>
+    <input type="date" id="dateB">
+    <label>出生時刻（不明なら空欄）</label>
+    <input type="time" id="timeB">
+    <label>出生地（都道府県）</label>
+    <select id="prefB"></select>
+    <div class="latlon">
+      <div><label>緯度</label><input type="number" step="0.01" id="latB"></div>
+      <div><label>経度</label><input type="number" step="0.01" id="lonB"></div>
+    </div>
+  </div>
+
+  <p class="note">出生地は都道府県庁所在地の緯度経度で計算します。市区町村が分かる場合は緯度・経度を直接直してください。時刻不明の場合はサンライズチャート（太陽＝ASC）で、天体の位置はその日の12:00（日本時間）の位置です。</p>
+  <button onclick="calcCharts()">計算する</button>
+  <div id="chartResult"></div>
+</div>
+
+<script type="module">
+import { tarotCards } from "./logic/tarot.js";
+import { runes } from "./logic/rune.js";
+import { drawHexagram } from "./logic/eki.js";
+import { kamigamis } from "./logic/kamigami.js";
+
+// === CALC START ===
+// Pure calculation functions (no DOM). Extracted for Node tests.
+const RAD = Math.PI / 180;
+const norm360 = x => ((x % 360) + 360) % 360;
+const angDiff = (a, b) => { let d = Math.abs(norm360(a) - norm360(b)); return d > 180 ? 360 - d : d; };
+
+function julianDay(year, month, day, hourUT) {
+  // Gregorian calendar -> Julian Day (astronomical, day starts at noon UT)
+  let y = year, m = month;
+  if (m <= 2) { y -= 1; m += 12; }
+  const A = Math.floor(y / 100);
+  const B = 2 - A + Math.floor(A / 4);
+  const jdn = Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + day + B - 1524.5;
+  return jdn + hourUT / 24;
+}
+
+// Keplerian elements (JPL approximate table, valid ~1800-2050):
+// [a(AU), e, I(deg), L(deg), long.peri(deg), long.node(deg), rates per Julian century...]
+const ELEMENTS = {
+  Mercury: [0.38709927,0.20563593,7.00497902,252.25032350,77.45779628,48.33076593, 0.00000037,0.00001906,-0.00594749,149472.67411175,0.16047689,-0.12534081],
+  Venus:   [0.72333566,0.00677672,3.39467605,181.97909950,131.60246718,76.67984255, 0.00000390,-0.00004107,-0.00078890,58517.81538729,0.00268329,-0.27769418],
+  Earth:   [1.00000261,0.01671123,-0.00001531,100.46457166,102.93768193,0.0,        0.00000562,-0.00004392,-0.01294668,35999.37244981,0.32327364,0.0],
+  Mars:    [1.52371034,0.09339410,1.84969142,-4.55343205,-23.94362959,49.55953891, 0.00001847,0.00007882,-0.00813131,19140.30268499,0.44441088,-0.29257343],
+  Jupiter: [5.20288700,0.04838624,1.30439695,34.39644051,14.72847983,100.47390909, -0.00011607,-0.00013253,-0.00183714,3034.74612775,0.21252668,0.20469106],
+  Saturn:  [9.53667594,0.05386179,2.48599187,49.95424423,92.59887831,113.66242448, -0.00125060,-0.00050991,0.00193609,1222.49362201,-0.41897216,-0.28867794],
+  Uranus:  [19.18916464,0.04725744,0.77263783,313.23810451,170.95427630,74.01692503,-0.00196176,-0.00004397,-0.00242939,428.48202785,0.40805281,0.04240589],
+  Neptune: [30.06992276,0.00859048,1.77004347,-55.12002969,44.96476227,131.78422574, 0.00026291,0.00005105,0.00035372,218.45945325,-0.32241464,-0.00508664],
+  Pluto:   [39.48211675,0.24882730,17.14001206,238.92903833,224.06891629,110.30393684,-0.00031596,0.00005170,0.00004818,145.20780515,-0.04062942,-0.01183482]
+};
+
+function helioXYZ(name, T) {
+  const el = ELEMENTS[name];
+  const a = el[0] + el[6] * T, e = el[1] + el[7] * T;
+  const I = (el[2] + el[8] * T) * RAD;
+  const L = norm360(el[3] + el[9] * T);
+  const peri = el[4] + el[10] * T;
+  const node = (el[5] + el[11] * T) * RAD;
+  const argPeri = (peri - el[5] - el[11] * T) * RAD;
+  const M = norm360(L - peri) * RAD;
+  // Solve Kepler's equation
+  let E = M + e * Math.sin(M);
+  for (let i = 0; i < 12; i++) {
+    const dE = (M - (E - e * Math.sin(E))) / (1 - e * Math.cos(E));
+    E += dE;
+    if (Math.abs(dE) < 1e-9) break;
+  }
+  const xp = a * (Math.cos(E) - e);
+  const yp = a * Math.sqrt(1 - e * e) * Math.sin(E);
+  const cw = Math.cos(argPeri), sw = Math.sin(argPeri);
+  const cO = Math.cos(node), sO = Math.sin(node);
+  const ci = Math.cos(I), si = Math.sin(I);
+  return {
+    x: (cw * cO - sw * sO * ci) * xp + (-sw * cO - cw * sO * ci) * yp,
+    y: (cw * sO + sw * cO * ci) * xp + (-sw * sO + cw * cO * ci) * yp,
+    z: (sw * si) * xp + (cw * si) * yp
+  };
+}
+
+function moonLongitude(T) {
+  // Truncated Meeus series (main periodic terms)
+  const Lp = 218.3164477 + 481267.88123421 * T;
+  const D  = (297.8501921 + 445267.1114034 * T) * RAD;
+  const M  = (357.5291092 + 35900.0502909 * T) * RAD;
+  const Mp = (134.9633964 + 477198.8675055 * T) * RAD;
+  const F  = (93.2720950 + 483202.0175233 * T) * RAD;
+  let lon = Lp
+    + 6.289 * Math.sin(Mp)
+    + 1.274 * Math.sin(2 * D - Mp)
+    + 0.658 * Math.sin(2 * D)
+    + 0.214 * Math.sin(2 * Mp)
+    - 0.186 * Math.sin(M)
+    - 0.114 * Math.sin(2 * F)
+    + 0.059 * Math.sin(2 * D - 2 * Mp)
+    + 0.057 * Math.sin(2 * D - M - Mp)
+    + 0.053 * Math.sin(2 * D + Mp)
+    + 0.046 * Math.sin(2 * D - M)
+    - 0.041 * Math.sin(M - Mp)
+    - 0.035 * Math.sin(D)
+    - 0.031 * Math.sin(M + Mp)
+    + 0.015 * Math.sin(2 * F - 2 * Mp)
+    + 0.011 * Math.sin(4 * D - Mp);
+  return norm360(lon);
+}
+
+const PLANETS = [
+  ["太陽", "Sun"], ["月", "Moon"], ["水星", "Mercury"], ["金星", "Venus"],
+  ["火星", "Mars"], ["木星", "Jupiter"], ["土星", "Saturn"],
+  ["天王星", "Uranus"], ["海王星", "Neptune"], ["冥王星", "Pluto"]
+];
+
+function planetLongitudes(jd) {
+  const T = (jd - 2451545.0) / 36525;
+  const earth = helioXYZ("Earth", T);
+  // Orbital elements are referred to J2000 equinox; add precession to get
+  // tropical longitude of date. (Moon series is already of-date.)
+  const precession = 1.396971 * T + 0.0003086 * T * T;
+  const out = {};
+  out["太陽"] = norm360(Math.atan2(-earth.y, -earth.x) / RAD + precession);
+  out["月"] = moonLongitude(T);
+  for (const [jp, en] of PLANETS.slice(2)) {
+    const p = helioXYZ(en, T);
+    out[jp] = norm360(Math.atan2(p.y - earth.y, p.x - earth.x) / RAD + precession);
+  }
+  return out;
+}
+
+function gmstDeg(jd) {
+  const T = (jd - 2451545.0) / 36525;
+  return norm360(280.46061837 + 360.98564736629 * (jd - 2451545.0)
+    + 0.000387933 * T * T - T * T * T / 38710000);
+}
+
+const OBLIQUITY = 23.4392911;
+function ascendant(ramc, lat) {
+  const r = ramc * RAD, phi = lat * RAD, eps = OBLIQUITY * RAD;
+  let asc = Math.atan2(Math.cos(r), -(Math.sin(r) * Math.cos(eps) + Math.tan(phi) * Math.sin(eps))) / RAD;
+  return norm360(asc);
+}
+function midheaven(ramc) {
+  const r = ramc * RAD, eps = OBLIQUITY * RAD;
+  let mc = Math.atan2(Math.tan(r), Math.cos(eps)) / RAD;
+  mc = norm360(mc);
+  // MC must be within 90 deg of RAMC
+  if (angDiff(mc, ramc) > 90) mc = norm360(mc + 180);
+  return mc;
+}
+function raToLon(ra) {
+  // ecliptic longitude for a point on the ecliptic with given RA (iterate declination)
+  const eps = OBLIQUITY * RAD, r = ra * RAD;
+  let lon = ra;
+  for (let i = 0; i < 8; i++) {
+    const dec = Math.asin(Math.sin(eps) * Math.sin(lon * RAD));
+    lon = norm360(Math.atan2(Math.sin(r) * Math.cos(eps) + Math.tan(dec) * Math.sin(eps), Math.cos(r)) / RAD);
+  }
+  return lon;
+}
+function placidusCusps(ramc, lat) {
+  const phi = lat * RAD, eps = OBLIQUITY * RAD;
+  const cusps = new Array(13);
+  cusps[10] = midheaven(ramc);
+  cusps[1] = ascendant(ramc, lat);
+  cusps[4] = norm360(cusps[10] + 180);
+  cusps[7] = norm360(cusps[1] + 180);
+  function cusp(offset, frac, nocturnal) {
+    let ra = norm360(ramc + offset);
+    for (let i = 0; i < 20; i++) {
+      const lon = raToLon(ra);
+      const dec = Math.asin(Math.sin(eps) * Math.sin(lon * RAD));
+      let cosDSA = -Math.tan(phi) * Math.tan(dec);
+      cosDSA = Math.max(-1, Math.min(1, cosDSA));
+      const dsa = Math.acos(cosDSA) / RAD; // diurnal semi-arc
+      const nsa = 180 - dsa;
+      const newRa = nocturnal
+        ? norm360(ramc + 180 - frac * nsa)
+        : norm360(ramc + frac * dsa);
+      if (angDiff(newRa, ra) < 1e-7) { ra = newRa; break; }
+      ra = newRa;
+    }
+    return raToLon(ra);
+  }
+  cusps[11] = cusp(30, 1 / 3, false);
+  cusps[12] = cusp(60, 2 / 3, false);
+  cusps[2]  = cusp(120, 2 / 3, true);
+  cusps[3]  = cusp(150, 1 / 3, true);
+  cusps[5] = norm360(cusps[11] + 180);
+  cusps[6] = norm360(cusps[12] + 180);
+  cusps[8] = norm360(cusps[2] + 180);
+  cusps[9] = norm360(cusps[3] + 180);
+  return cusps; // 1-indexed
+}
+function ramcForAsc(targetAsc, lat) {
+  // ASC increases monotonically with RAMC; bisect on unwrapped angle
+  let lo = 0, hi = 360;
+  const base = ascendant(0, lat);
+  const target = norm360(targetAsc - base);
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2;
+    const val = norm360(ascendant(mid, lat) - base);
+    if (val < target) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+function houseOf(lon, cusps) {
+  for (let h = 1; h <= 12; h++) {
+    const start = cusps[h], end = cusps[h % 12 + 1];
+    const span = norm360(end - start);
+    if (norm360(lon - start) < span) return h;
+  }
+  return 12;
+}
+
+const SIGNS = ["おひつじ座","おうし座","ふたご座","かに座","しし座","おとめ座",
+               "てんびん座","さそり座","いて座","やぎ座","みずがめ座","うお座"];
+const RULERS = ["火星","金星","水星","月","太陽","水星","金星","冥王星","木星","土星","天王星","海王星"];
+const signIndex = lon => Math.floor(norm360(lon) / 30);
+const signDeg = lon => norm360(lon) % 30;
+
+const ASPECTS = [
+  { name: "合", symbol: "☌", angle: 0 },
+  { name: "六合", symbol: "⚹", angle: 60 },
+  { name: "四角", symbol: "□", angle: 90 },
+  { name: "三合", symbol: "△", angle: 120 },
+  { name: "衝", symbol: "☍", angle: 180 }
+];
+function findAspects(listA, listB, sameChart) {
+  // list: [{name, lon}]
+  const out = [];
+  for (let i = 0; i < listA.length; i++) {
+    for (let j = 0; j < listB.length; j++) {
+      if (sameChart && j <= i) continue;
+      const sep = angDiff(listA[i].lon, listB[j].lon);
+      for (const asp of ASPECTS) {
+        const orb = Math.abs(sep - asp.angle);
+        if (orb <= 1.0) out.push({ a: listA[i].name, b: listB[j].name, aspect: asp, orb });
+      }
+    }
+  }
+  return out.sort((x, y) => x.orb - y.orb);
+}
+
+// ---- Nine Star Ki & Four Pillars (setsu boundaries, approximate) ----
+// setsu start days by calendar month (Jan..Dec)
+const SETSU_DAY = [6, 4, 6, 5, 6, 6, 7, 8, 8, 8, 7, 7];
+function setsuMonthIndex(year, month, day) {
+  // returns 1..12 where 1 = Feb setsu (寅月) ... 12 = Jan setsu (丑月);
+  // also adjusted year for honmei/year pillar (year begins at Risshun, Feb setsu)
+  let m = month, d = day, y = year;
+  if (d < SETSU_DAY[m - 1]) {
+    m -= 1;
+    if (m === 0) { m = 12; y -= 1; }
+  }
+  // calendar month of setsu start -> index: Feb=1, Mar=2, ..., Jan=12
+  const idx = ((m - 2 + 12) % 12) + 1;
+  const adjYear = (month === 1 || (month === 2 && day < SETSU_DAY[1])) ? year - 1 : year;
+  return { idx, adjYear };
+}
+function nearSetsuBoundary(month, day) {
+  // within 1 day of this month's setsu start, or last day before next month's
+  if (Math.abs(day - SETSU_DAY[month - 1]) <= 1) return true;
+  return false;
+}
+const STAR_NAMES = ["", "一白水星","二黒土星","三碧木星","四緑木星","五黄土星","六白金星","七赤金星","八白土星","九紫火星"];
+function honmeiStar(adjYear) {
+  let s = (11 - (((adjYear % 9) + 9) % 9)) % 9;
+  return s === 0 ? 9 : s;
+}
+function getsumeiStar(honmei, setsuIdx) {
+  // base star at setsuIdx=1 (Feb), decreasing by 1 each month
+  let base;
+  if ([1, 4, 7].includes(honmei)) base = 8;
+  else if ([2, 5, 8].includes(honmei)) base = 2;
+  else base = 5;
+  let s = base - (setsuIdx - 1);
+  while (s <= 0) s += 9;
+  return s;
+}
+const STEMS = ["甲","乙","丙","丁","戊","己","庚","辛","壬","癸"];
+const BRANCHES = ["子","丑","寅","卯","辰","巳","午","未","申","酉","戌","亥"];
+const STEM_ELEMENT = ["木","木","火","火","土","土","金","金","水","水"];
+const BRANCH_ELEMENT = ["水","土","木","木","土","火","火","土","金","金","土","水"];
+function pillarFromIndex(idx) {
+  const i = ((idx % 60) + 60) % 60;
+  return { stem: i % 10, branch: i % 12,
+           text: STEMS[i % 10] + BRANCHES[i % 12] };
+}
+function yearPillar(adjYear) {
+  return pillarFromIndex(adjYear - 1984); // 1984 = 甲子
+}
+function monthPillar(yearStem, setsuIdx) {
+  // branch: 寅(2) at idx1 ... 丑(1) at idx12; stem via 五虎遁
+  const branch = (2 + setsuIdx - 1) % 12;
+  const startStem = [2, 4, 6, 8, 0][yearStem % 5]; // 甲己->丙, 乙庚->戊, 丙辛->庚, 丁壬->壬, 戊癸->甲
+  const stem = (startStem + setsuIdx - 1) % 10;
+  return { stem, branch, text: STEMS[stem] + BRANCHES[branch] };
+}
+function dayPillar(year, month, day) {
+  // JDN (civil) for Gregorian date; 2000-01-01 = 戊午 (index 54), JDN 2451545
+  let y = year, m = month;
+  if (m <= 2) { y -= 1; m += 12; }
+  const A = Math.floor(y / 100);
+  const B = 2 - A + Math.floor(A / 4);
+  const jdn = Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + day + B - 1524;
+  return pillarFromIndex(jdn + 49);
+}
+function hourPillar(dayStem, hour) {
+  // 子時 23:00-01:00; branch index from hour
+  const branch = Math.floor(((hour + 1) % 24) / 2);
+  const startStem = [0, 2, 4, 6, 8][dayStem % 5]; // 甲己->甲, 乙庚->丙, 丙辛->戊, 丁壬->庚, 戊癸->壬
+  const stem = (startStem + branch) % 10;
+  return { stem, branch, text: STEMS[stem] + BRANCHES[branch] };
+}
+function meishiki(year, month, day, hourOrNull) {
+  const { idx, adjYear } = setsuMonthIndex(year, month, day);
+  const yp = yearPillar(adjYear);
+  const mp = monthPillar(yp.stem, idx);
+  // Day boundary convention: 23:00 onward counts as next day
+  let dy = year, dm = month, dd = day;
+  if (hourOrNull !== null && hourOrNull >= 23) {
+    const dt = new Date(Date.UTC(year, month - 1, day + 1));
+    dy = dt.getUTCFullYear(); dm = dt.getUTCMonth() + 1; dd = dt.getUTCDate();
+  }
+  const dp = dayPillar(dy, dm, dd);
+  const hp = hourOrNull === null ? null : hourPillar(dp.stem, hourOrNull);
+  const pillars = [yp, mp, dp, ...(hp ? [hp] : [])];
+  const balance = { "木": 0, "火": 0, "土": 0, "金": 0, "水": 0 };
+  for (const p of pillars) {
+    balance[STEM_ELEMENT[p.stem]]++;
+    balance[BRANCH_ELEMENT[p.branch]]++;
+  }
+  const honmei = honmeiStar(adjYear);
+  return {
+    yearPillar: yp, monthPillar: mp, dayPillar: dp, hourPillar: hp,
+    balance, honmei, getsumei: getsumeiStar(honmei, idx),
+    setsuIdx: idx, adjYear,
+    boundary: nearSetsuBoundary(month, day)
+  };
+}
+// === CALC END ===
+
+// ---- Prefectures (capital lat/lon) ----
+const PREFECTURES = [
+  ["北海道",43.06,141.35],["青森県",40.82,140.74],["岩手県",39.70,141.15],["宮城県",38.27,140.87],
+  ["秋田県",39.72,140.10],["山形県",38.24,140.36],["福島県",37.75,140.47],["茨城県",36.34,140.45],
+  ["栃木県",36.57,139.88],["群馬県",36.39,139.06],["埼玉県",35.86,139.65],["千葉県",35.61,140.12],
+  ["東京都",35.69,139.69],["神奈川県",35.45,139.64],["新潟県",37.90,139.06],["富山県",36.70,137.21],
+  ["石川県",36.59,136.63],["福井県",36.07,136.22],["山梨県",35.66,138.57],["長野県",36.65,138.18],
+  ["岐阜県",35.39,136.72],["静岡県",34.98,138.38],["愛知県",35.18,136.91],["三重県",34.73,136.51],
+  ["滋賀県",35.00,135.87],["京都府",35.02,135.76],["大阪府",34.69,135.50],["兵庫県",34.69,135.18],
+  ["奈良県",34.69,135.83],["和歌山県",34.23,135.17],["鳥取県",35.50,134.24],["島根県",35.47,133.05],
+  ["岡山県",34.66,133.93],["広島県",34.40,132.46],["山口県",34.19,131.47],["徳島県",34.07,134.56],
+  ["香川県",34.34,134.04],["愛媛県",33.84,132.77],["高知県",33.56,133.53],["福岡県",33.61,130.42],
+  ["佐賀県",33.25,130.30],["長崎県",32.75,129.87],["熊本県",32.79,130.74],["大分県",33.24,131.61],
+  ["宮崎県",31.91,131.42],["鹿児島県",31.56,130.56],["沖縄県",26.21,127.68]
+];
+function setupPrefectures(suffix) {
+  const sel = document.getElementById("pref" + suffix);
+  sel.innerHTML = PREFECTURES.map((p, i) =>
+    `<option value="${i}"${p[0] === "東京都" ? " selected" : ""}>${p[0]}</option>`).join("");
+  const update = () => {
+    const p = PREFECTURES[Number(sel.value)];
+    document.getElementById("lat" + suffix).value = p[1];
+    document.getElementById("lon" + suffix).value = p[2];
+  };
+  sel.addEventListener("change", update);
+  update();
+}
+setupPrefectures("A");
+setupPrefectures("B");
+
+// ---- Card draw + history ----
+const HISTORY_KEY = "lineUranaiHistoryV2";
+let currentDrawId = null;
+function loadHistory() {
+  try { return JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; }
+  catch { return []; }
+}
+function renderHistory() {
+  const list = loadHistory().filter(h => h.id !== currentDrawId).slice().reverse();
+  document.getElementById("historyList").innerHTML = list.length
+    ? list.map(h => `<li>${h.time} ${h.text}</li>`).join("")
+    : "<li>まだ履歴はありません</li>";
+}
+window.clearHistory = function () {
+  if (confirm("カード履歴を全部消しますか？")) {
+    localStorage.removeItem(HISTORY_KEY);
+    currentDrawId = null;
+    renderHistory();
+  }
+};
+renderHistory();
+
+window.drawCard = function () {
+  const positions = ["🃏 今どうなってるの？"];
+  const shuffled = [...tarotCards].sort(() => Math.random() - 0.5);
+  const card = shuffled[0];
+  const isReversed = Math.random() < 0.5;
+  const message = isReversed ? card.reversed : card.upright;
+  document.getElementById("result").innerHTML = `
+  <div class="card">
+    <img src="${card.image}" width="250" style="transform: rotate(${isReversed ? 180 : 0}deg);">
+    <div class="cardText">
+      <h3>${positions[0]}</h3>
+      <h2>${card.number} ${card.emoji} ${card.name} ${isReversed ? "（逆位置）" : "（正位置）"}</h2>
+      <p>${message}</p>
+    </div>
+  </div>`;
+  const runeName = drawRune();
+  const ekiName = drawEki();
+  const kamigamiName = drawKamigami();
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  const entry = {
+    id: now.getTime(),
+    time: `${hh}:${mm}`,
+    text: `タロット${card.name}（${isReversed ? "逆位置" : "正位置"}）／ルーン${runeName}／易${ekiName}／神様${kamigamiName}`
+  };
+  const history = loadHistory();
+  history.push(entry);
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+  currentDrawId = entry.id;
+  renderHistory();
+};
+
+function drawRune() {
+  const rune = runes[Math.floor(Math.random() * runes.length)];
+  document.getElementById("runeResult").innerHTML = `
+    <div class="card">
+      <img src="${rune.image}" width="250">
+      <div class="cardText">
+        <h3>💎 どうしてそうなってるの？</h3>
+        <h2>${rune.number} ${rune.emoji} ${rune.name}</h2>
+        <p><strong>${rune.keyword}</strong></p>
+        <p>${rune.message}</p>
+      </div>
+    </div>`;
+  return rune.name;
+}
+
+function drawEki() {
+  function lineSymbol(n) {
+    if (n === 6) return "6  -- -- 老陰";
+    if (n === 7) return "7  ----- 少陽";
+    if (n === 8) return "8  -- -- 少陰";
+    if (n === 9) return "9  ----- 老陽";
+  }
+  const eki = drawHexagram();
+  const honkaText = eki.lines.slice().reverse().map(lineSymbol).join("<br>");
+  const shikaText = eki.changedHexagram.slice().reverse().map(lineSymbol).join("<br>");
+  document.getElementById("ekiResult").innerHTML = `
+    <div class="card">
+      <img src="${eki.honka.image}" width="250">
+      <div class="cardText">
+        <h3>☯ これからどうなるの？</h3>
+        <h4>本卦：${eki.honka.number} ${eki.honka.emoji} ${eki.honka?.name}</h4>
+        <p>${eki.honka?.keyword}</p>
+        <p>${eki.honka?.message}</p>
+        <div>${honkaText}</div>
+        <hr>
+        <p>変爻：${eki.changedLines.join("・") || "なし"}</p>
+        <hr>
+        <h4>之卦：${eki.shika.number} ${eki.shika.emoji} ${eki.shika?.name}</h4>
+        <p>${eki.shika?.keyword}</p>
+        <p>${eki.shika?.message}</p>
+        <div>${shikaText}</div>
+      </div>
+    </div>`;
+  return `${eki.honka?.name}→${eki.shika?.name}`;
+}
+
+function drawKamigami() {
+  const kamigami = kamigamis[Math.floor(Math.random() * kamigamis.length)];
+  document.getElementById("kamigamiResult").innerHTML = `
+    <div class="card">
+      <img src="${kamigami.image}" width="250">
+      <div class="cardText">
+        <h3>⛩ 今、あなたを見守っている神様</h3>
+        <h2>${kamigami.number} ${kamigami.emoji} ${kamigami.name}</h2>
+        <p><strong>${kamigami.keyword}</strong></p>
+        <p>${kamigami.message}</p>
+      </div>
+    </div>`;
+  return kamigami.name;
+}
+
+// ---- Chart calculation UI ----
+function readPerson(suffix) {
+  const dateVal = document.getElementById("date" + suffix).value;
+  if (!dateVal) return null;
+  const [y, m, d] = dateVal.split("-").map(Number);
+  const timeVal = document.getElementById("time" + suffix).value;
+  let hour = null, minute = 0;
+  if (timeVal) { [hour, minute] = timeVal.split(":").map(Number); }
+  const lat = parseFloat(document.getElementById("lat" + suffix).value);
+  const lon = parseFloat(document.getElementById("lon" + suffix).value);
+  return { y, m, d, hour, minute, lat, lon };
+}
+
+function computeChart(p) {
+  const timeKnown = p.hour !== null;
+  // JST (UTC+9); unknown time -> noon JST positions
+  const hourJST = timeKnown ? p.hour + p.minute / 60 : 12;
+  const jd = julianDay(p.y, p.m, p.d, hourJST - 9);
+  const planets = planetLongitudes(jd);
+  let cusps, chartLabel;
+  if (timeKnown) {
+    const ramc = norm360(gmstDeg(jd) + p.lon);
+    cusps = placidusCusps(ramc, p.lat);
+    chartLabel = "プラシーダス（出生時刻・出生地から計算）";
+  } else {
+    const ramc = ramcForAsc(planets["太陽"], p.lat);
+    cusps = placidusCusps(ramc, p.lat);
+    chartLabel = "出生時刻不明のためサンライズチャート（太陽＝ASC）。天体位置はその日の12:00（日本時間）で、月のサインは時刻により変わることがあります";
+  }
+  const planetList = PLANETS.map(([name]) => ({
+    name, lon: planets[name], house: houseOf(planets[name], cusps)
+  }));
+  const aspects = findAspects(planetList, planetList, true);
+  const mei = meishiki(p.y, p.m, p.d, timeKnown ? p.hour : null);
+  return { timeKnown, planets, planetList, cusps, chartLabel, aspects, mei };
+}
+
+function fmtLon(lon) {
+  return `${SIGNS[signIndex(lon)]} ${signDeg(lon).toFixed(1)}°`;
+}
+function pillarText(p) {
+  return `${STEMS[p.stem]}（${STEM_ELEMENT[p.stem]}）${BRANCHES[p.branch]}（${BRANCH_ELEMENT[p.branch]}）`;
+}
+
+function personHtml(label, p, c) {
+  const planetRows = c.planetList.map(pl =>
+    `<tr><td>${pl.name}</td><td>${fmtLon(pl.lon)}</td><td>${pl.house}ハウス</td></tr>`).join("");
+  const houseRows = [];
+  for (let h = 1; h <= 12; h++) {
+    const cusp = c.cusps[h];
+    const ruler = RULERS[signIndex(cusp)];
+    const rulerHouse = c.planetList.find(pl => pl.name === ruler).house;
+    houseRows.push(`<tr><td>${h}ハウス</td><td>${fmtLon(cusp)}</td><td>支配星 ${ruler}（${rulerHouse}ハウス）</td></tr>`);
+  }
+  const aspectItems = c.aspects.length
+    ? c.aspects.map(a => `<li>${a.a} ${a.aspect.symbol} ${a.b}（${a.aspect.name}、オーブ ${a.orb.toFixed(2)}°）</li>`).join("")
+    : "<li>オーブ1°以内のメジャーアスペクトはありません</li>";
+  const mei = c.mei;
+  const boundaryNote = mei.boundary ? "（節入り境界）" : "";
+  const hourRow = mei.hourPillar
+    ? `<tr><td>時柱</td><td>${pillarText(mei.hourPillar)}</td></tr>` : "";
+  const balanceText = ["木","火","土","金","水"].map(e => `${e}${mei.balance[e]}`).join("・");
+  return `
+    <h3>${label}</h3>
+    <p class="note">${c.chartLabel}</p>
+    <h4>天体（10天体）</h4>
+    <table><tr><th>天体</th><th>サイン・度数</th><th>ハウス</th></tr>${planetRows}</table>
+    <h4>ハウスと支配星</h4>
+    <table><tr><th>ハウス</th><th>カスプ</th><th>支配星の所在</th></tr>${houseRows.join("")}</table>
+    <h4>アスペクト（メジャー5種・オーブ1°以内）</h4>
+    <ul class="compact">${aspectItems}</ul>
+    <h4>九星</h4>
+    <p>本命星：${STAR_NAMES[mei.honmei]}${boundaryNote}／月命星：${STAR_NAMES[mei.getsumei]}${boundaryNote}</p>
+    <h4>命式</h4>
+    <table>
+      <tr><td>年柱</td><td>${pillarText(mei.yearPillar)}</td></tr>
+      <tr><td>月柱</td><td>${pillarText(mei.monthPillar)}</td></tr>
+      <tr><td>日柱</td><td>${pillarText(mei.dayPillar)}</td></tr>
+      ${hourRow}
+    </table>
+    <p>五行バランス：${balanceText}</p>
+    <p class="note">節入りは毎年ほぼ同じ日付として近似しています（立春＝2月4日ごろ）。子時は23:00〜01:00で、23:00以降は翌日の日柱として計算しています。</p>`;
+}
+
+window.calcCharts = function () {
+  const a = readPerson("A");
+  const b = readPerson("B");
+  const out = document.getElementById("chartResult");
+  if (!a) { out.innerHTML = "<p>依頼者の生年月日を入れてね🐣</p>"; return; }
+  const ca = computeChart(a);
+  let html = personHtml("依頼者", a, ca);
+  if (b) {
+    const cb = computeChart(b);
+    html += personHtml("お相手", b, cb);
+    const syn = findAspects(ca.planetList, cb.planetList, false);
+    const items = syn.length
+      ? syn.map(x => `<li>依頼者の${x.a} ${x.aspect.symbol} お相手の${x.b}（${x.aspect.name}、オーブ ${x.orb.toFixed(2)}°）</li>`).join("")
+      : "<li>オーブ1°以内のメジャーアスペクトはありません</li>";
+    html += `<h3>シナストリー（メジャー5種・オーブ1°以内）</h3><ul class="compact">${items}</ul>`;
+  }
+  out.innerHTML = html;
+};
+</script>
+</body>
+</html>
