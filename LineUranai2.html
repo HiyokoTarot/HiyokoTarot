@@ -100,6 +100,7 @@
     #transitPanel details { margin: 8px 0; }
     #transitPanel summary { cursor: pointer; font-weight: bold; padding: 6px 0; }
     #transitResult h4 { margin: 16px 0 4px; }
+    #housePeriods h4 { margin: 12px 0 2px; }
     #transitResult ul { margin-top: 2px; }
     @media (max-width: 560px) {
       .card { flex-direction: column; align-items: center; gap: 12px; padding: 16px; }
@@ -986,6 +987,85 @@ function formatTransitEvent(e) {
       return e.type;
   }
 }
+
+// ---- House entry/exit periods for transit planets ----
+// How far back/forward to search for the actual entry/exit of the period
+// overlapping the display month. Slow planets can stay in one house far
+// longer than this; those are labelled 「◯年◯月以前から／以降まで」.
+const HOUSE_PERIOD_LIMIT_DAYS = {
+  "月": 60, "太陽": 400, "水星": 400, "金星": 400, "火星": 800,
+  "木星": 1500, "土星": 1096, "天王星": 1096, "海王星": 1096, "冥王星": 1096
+};
+const housePeriodCache = new Map();
+
+// All cusp crossings of one planet in [startJD, endJD), each with the house
+// entered at that crossing (direction-aware, so retrograde re-entries count).
+function cuspCrossings(name, cusps, startJD, endJD) {
+  const samples = sampleLongitudes(name, startJD, endJD);
+  const out = [];
+  for (let h = 1; h <= 12; h++) {
+    for (const jd of longitudeCrossings(name, cusps[h], startJD, endJD, samples)) {
+      const dir = planetSpeed(name, jd) >= 0 ? 1 : -1;
+      out.push({ jd, house: dir > 0 ? h : (h === 1 ? 12 : h - 1) });
+    }
+  }
+  out.sort((a, b) => a.jd - b.jd);
+  return out.filter((c, i) => i === 0 || c.jd - out[i - 1].jd > 0.003);
+}
+
+// Periods (entry -> exit) overlapping the display month, per selected transit
+// planet and house. entryJD/exitJD are null when the actual crossing lies
+// beyond the search limit; entryLimitJD/exitLimitJD give the label date.
+// Sorted by planet (Sun->Pluto order as given), then entry date.
+function findHousePeriods(cusps, year, month, transitPlanets, houses) {
+  const key = [cusps.slice(1).map(c => c.toFixed(4)).join(","),
+               year, month, transitPlanets.join(","), houses.join(",")].join("|");
+  if (housePeriodCache.has(key)) return housePeriodCache.get(key);
+
+  const startJD = julianDay(year, month, 1, -9); // 00:00 JST
+  const endJD = month === 12 ? julianDay(year + 1, 1, 1, -9) : julianDay(year, month + 1, 1, -9);
+  const houseSet = new Set(houses);
+  const periods = [];
+
+  for (const name of transitPlanets) {
+    const limit = HOUSE_PERIOD_LIMIT_DAYS[name] || 1096;
+    const winStart = startJD - limit, winEnd = endJD + limit;
+    const crossings = cuspCrossings(name, cusps, winStart, winEnd);
+    const before = crossings.filter(c => c.jd < startJD);
+    const during = crossings.filter(c => c.jd >= startJD && c.jd < endJD);
+    const after = crossings.filter(c => c.jd >= endJD);
+    const prev = before.length ? before[before.length - 1] : null;
+    const next = after.length ? after[0] : null;
+
+    // Period boundaries: prev crossing (or unknown), each crossing during
+    // the month, and the next crossing after the month (or unknown).
+    const bounds = [prev, ...during, next];
+    for (let i = 0; i < bounds.length - 1; i++) {
+      const entry = bounds[i], exit = bounds[i + 1];
+      const entryJD = entry ? entry.jd : null;
+      const exitJD = exit ? exit.jd : null;
+      // Skip periods that only touch the month at an instant.
+      if (exitJD !== null && exitJD <= startJD) continue;
+      if (entryJD !== null && entryJD >= endJD) continue;
+      const house = entry ? entry.house
+        : houseOf(transitLongitude(name, Math.max(startJD, winStart)), cusps);
+      if (!houseSet.has(house)) continue;
+      periods.push({
+        planet: name, house, entryJD, exitJD,
+        entryLimitJD: winStart, exitLimitJD: winEnd
+      });
+    }
+  }
+  housePeriodCache.set(key, periods);
+  return periods;
+}
+
+function formatJdJst(jd) {
+  const j = jdToJst(jd);
+  const hh = String(j.hour).padStart(2, "0");
+  const mm = String(j.minute).padStart(2, "0");
+  return `${j.year}年${j.month}月${j.day}日 ${hh}:${mm}`;
+}
 // === CALC END ===
 
 // ---- Prefectures (capital lat/lon) ----
@@ -1497,24 +1577,51 @@ function renderTransitCalendar() {
   }
   if (!events.length) {
     html += "<p>この条件で表示できるイベントはありません。</p>";
-    out.innerHTML = html;
-    return;
-  }
-  const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
-  let currentDay = null;
-  for (const e of events) {
-    const j = jdToJst(e.jd);
-    const dayKey = `${j.month}/${j.day}`;
-    if (dayKey !== currentDay) {
-      if (currentDay !== null) html += "</ul>";
-      html += `<h4>${j.month}月${j.day}日（${WEEKDAYS[j.weekday]}）</h4><ul class="compact">`;
-      currentDay = dayKey;
+  } else {
+    const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
+    let currentDay = null;
+    for (const e of events) {
+      const j = jdToJst(e.jd);
+      const dayKey = `${j.month}/${j.day}`;
+      if (dayKey !== currentDay) {
+        if (currentDay !== null) html += "</ul>";
+        html += `<h4>${j.month}月${j.day}日（${WEEKDAYS[j.weekday]}）</h4><ul class="compact">`;
+        currentDay = dayKey;
+      }
+      const hh = String(j.hour).padStart(2, "0");
+      const mm = String(j.minute).padStart(2, "0");
+      html += `<li>${hh}:${mm}　${formatTransitEvent(e)}</li>`;
     }
-    const hh = String(j.hour).padStart(2, "0");
-    const mm = String(j.minute).padStart(2, "0");
-    html += `<li>${hh}:${mm}　${formatTransitEvent(e)}</li>`;
+    html += "</ul>";
   }
-  html += "</ul>";
+
+  // House entry/exit periods overlapping this month (same target, month,
+  // transit-planet and house filters as the calendar above).
+  const periods = findHousePeriods(entry.chart.cusps, year, month,
+    checkedValues("tcTransitChecks"),
+    checkedValues("tcHouseChecks").map(Number));
+  html += `<details id="housePeriods" open><summary>🏠 ハウス入室・退室（${year}年${month}月に重なる期間）</summary>`;
+  if (!periods.length) {
+    html += "<p>この条件で表示できる期間はありません。</p>";
+  } else {
+    let currentPlanet = null;
+    for (const per of periods) {
+      if (per.planet !== currentPlanet) {
+        if (currentPlanet !== null) html += "</ul>";
+        html += `<h4>${per.planet}${PLANET_GLYPHS[per.planet] || ""}</h4><ul class="compact">`;
+        currentPlanet = per.planet;
+      }
+      const entryText = per.entryJD !== null
+        ? `${formatJdJst(per.entryJD)} 入室`
+        : `${jdToJst(per.entryLimitJD).year}年${jdToJst(per.entryLimitJD).month}月以前から入室中`;
+      const exitText = per.exitJD !== null
+        ? `${formatJdJst(per.exitJD)} 退室`
+        : `${jdToJst(per.exitLimitJD).year}年${jdToJst(per.exitLimitJD).month}月以降まで入室中`;
+      html += `<li>${per.house}ハウス：${entryText} → ${exitText}</li>`;
+    }
+    html += "</ul>";
+  }
+  html += "<p class=\"note\">入室・退室の時刻は近似計算による目安です。逆行で出入りを繰り返す場合は期間が分かれて表示されます。</p></details>";
   out.innerHTML = html;
 }
 initTransitCalendar();
