@@ -14,10 +14,10 @@
   <style>
     body {
       font-family: sans-serif;
-      background: #650D32;
+      background: #722f37;
       text-align: center;
       padding: 24px 12px 40px;
-      color: #fff5ee;
+      color: #fff3e6;
       margin: 0;
     }
     h1 { font-size: 24px; }
@@ -84,6 +84,23 @@
     #historyList { font-size: 14px; line-height: 1.9; padding-left: 20px; }
     .balanceBar { display: inline-block; height: 12px; border-radius: 6px; vertical-align: middle; min-width: 0; }
     .balanceCell { white-space: nowrap; }
+    .tcControls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+    .tcControls input[type="text"] { width: 76px; text-align: center; }
+    .tcControls input.tcMonth { width: 56px; }
+    .tcControls button { font-size: 15px; padding: 9px 16px; }
+    .chipGroup { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; }
+    label.chip {
+      display: inline-flex; align-items: center; gap: 4px; margin: 0;
+      padding: 6px 10px; border: 1px solid #d8b8b2; border-radius: 999px;
+      background: #fffaf8; font-size: 14px; font-weight: normal; cursor: pointer;
+    }
+    label.chip input { width: auto; margin: 0; accent-color: #722f37; }
+    label.chip:has(input:checked) { background: #f7e3dc; border-color: #b98a7d; font-weight: bold; }
+    label.chip:has(input:disabled) { opacity: 0.45; }
+    #transitPanel details { margin: 8px 0; }
+    #transitPanel summary { cursor: pointer; font-weight: bold; padding: 6px 0; }
+    #transitResult h4 { margin: 16px 0 4px; }
+    #transitResult ul { margin-top: 2px; }
     @media (max-width: 560px) {
       .card { flex-direction: column; align-items: center; gap: 12px; padding: 16px; }
       .cardText { width: 100%; }
@@ -147,6 +164,43 @@
   <div id="chartResult"></div>
 </div>
 
+
+<div class="panel" id="transitPanel">
+  <h2>🗓 トランジットカレンダー</h2>
+  <p class="note">アスペクトがエグザクト（ピッタリ）になる日時を、日本時間で表示します。先に上の「計算する」で出生図を出してね。</p>
+  <div class="tcControls">
+    <span><strong>対象</strong></span>
+    <label class="chip"><input type="radio" name="tcTarget" id="tcTargetA" value="A" checked>依頼者</label>
+    <label class="chip"><input type="radio" name="tcTarget" id="tcTargetB" value="B" disabled>お相手</label>
+  </div>
+  <div class="tcControls">
+    <button class="small" id="tcPrevMonth" type="button">◀ 前月</button>
+    <input type="text" id="tcYear" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="表示年"><span>年</span>
+    <input type="text" class="tcMonth" id="tcMonth" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" aria-label="表示月"><span>月</span>
+    <button class="small" id="tcNextMonth" type="button">翌月 ▶</button>
+    <button id="tcShow" type="button">表示する</button>
+  </div>
+  <details id="tcFilters">
+    <summary>絞り込み（初期設定：月以外のトランジット天体／ネイタル全天体＋ASC・MC／角度全部／ハウス全部）</summary>
+    <h3>トランジット天体</h3>
+    <div class="chipGroup" id="tcTransitChecks"></div>
+    <h3>ネイタル天体</h3>
+    <div class="chipGroup" id="tcNatalChecks"></div>
+    <h3>角度</h3>
+    <div class="chipGroup" id="tcAngleChecks"></div>
+    <h3>ハウス（ネイタル天体の所在ハウス／ハウス移動先）</h3>
+    <div class="chipGroup" id="tcHouseChecks"></div>
+    <h3>イベント</h3>
+    <div class="chipGroup">
+      <label class="chip"><input type="checkbox" id="tcHouseIngress" checked>ハウス移動も表示</label>
+      <label class="chip"><input type="checkbox" id="tcSignIngress" checked>サイン移動</label>
+      <label class="chip"><input type="checkbox" id="tcStations" checked>逆行開始・順行再開</label>
+      <label class="chip"><input type="checkbox" id="tcPhases" checked>新月・満月</label>
+    </div>
+    <p class="note">新月・満月は、トランジットの月のチェックが外れていても表示します（月2回だけなので）。</p>
+  </details>
+  <div id="transitResult"><p class="note">先に生年月日を入れて計算してね🐣</p></div>
+</div>
 
   <p>今日の一枚を引いてみてね</p>
 
@@ -713,6 +767,225 @@ const ASPECT_LEGEND = "アスペクト線：<span style=\"color:#d97706\">合</s
   "<span style=\"color:#c0392b\">衝</span>・<span style=\"color:#e0653a\">四角</span>／" +
   "<span style=\"color:#2e7d6b\">三合</span>・<span style=\"color:#3a7ca5\">六合</span>（オーブ1°以内）";
 // === WHEEL END ===
+
+// ---- Transit calendar (exact-aspect finder) ----
+const signedDiff180 = x => ((x + 180) % 360 + 360) % 360 - 180;
+
+function transitLongitude(name, jd) {
+  const T = (jd - 2451545.0) / 36525;
+  if (name === "月") return moonLongitude(T);
+  const earth = helioXYZ("Earth", T);
+  const precession = 1.396971 * T + 0.0003086 * T * T;
+  if (name === "太陽") return norm360(Math.atan2(-earth.y, -earth.x) / RAD + precession);
+  const en = PLANETS.find(([jp]) => jp === name)[1];
+  const p = helioXYZ(en, T);
+  return norm360(Math.atan2(p.y - earth.y, p.x - earth.x) / RAD + precession);
+}
+
+// Coarse scan step per transit planet (hours). Fast movers get finer grids so
+// no exact hit (including retrograde re-hits) falls between samples.
+const TRANSIT_STEP_HOURS = {
+  "月": 2, "太陽": 6, "水星": 6, "金星": 6, "火星": 12,
+  "木星": 24, "土星": 24, "天王星": 24, "海王星": 24, "冥王星": 24
+};
+
+function bisectRoot(f, lo, hi, flo) {
+  for (let i = 0; i < 45; i++) {
+    const mid = (lo + hi) / 2;
+    const fm = f(mid);
+    if (fm === 0) return mid;
+    if ((flo < 0) === (fm < 0)) { lo = mid; flo = fm; } else { hi = mid; }
+  }
+  return (lo + hi) / 2;
+}
+
+// Roots of signedDiff180(lon(t) - target) in [startJD, endJD), using cached
+// samples for the coarse scan and bisection for refinement.
+function longitudeCrossings(name, target, startJD, endJD, samples) {
+  const f = jd => signedDiff180(transitLongitude(name, jd) - target);
+  const roots = [];
+  for (let i = 0; i < samples.times.length - 1; i++) {
+    const t0 = samples.times[i], t1 = samples.times[i + 1];
+    const f0 = signedDiff180(samples.lons[i] - target);
+    const f1 = signedDiff180(samples.lons[i + 1] - target);
+    if (f0 === 0 && i === 0) roots.push(t0);
+    if (f1 === 0) {
+      if (t1 < endJD) roots.push(t1);
+    } else if (f0 !== 0 && (f0 < 0) !== (f1 < 0) && Math.abs(f1 - f0) < 180) {
+      roots.push(bisectRoot(f, t0, t1, f0));
+    }
+  }
+  return roots;
+}
+
+function sampleLongitudes(name, startJD, endJD) {
+  const step = (TRANSIT_STEP_HOURS[name] || 24) / 24;
+  const times = [], lons = [];
+  const n = Math.ceil((endJD - startJD) / step);
+  for (let i = 0; i <= n; i++) {
+    const t = Math.min(startJD + i * step, endJD);
+    times.push(t);
+    lons.push(transitLongitude(name, t));
+  }
+  return { times, lons };
+}
+
+function planetSpeed(name, jd) {
+  // deg/day, central difference
+  const h = 0.2;
+  return signedDiff180(transitLongitude(name, jd + h) - transitLongitude(name, jd - h)) / (2 * h);
+}
+
+function findStations(name, startJD, endJD) {
+  if (name === "太陽" || name === "月") return [];
+  const step = (name === "水星" || name === "金星" || name === "火星") ? 0.5 : 1;
+  const out = [];
+  let t0 = startJD, s0 = planetSpeed(name, t0);
+  const n = Math.ceil((endJD - startJD) / step);
+  for (let i = 1; i <= n; i++) {
+    const t1 = Math.min(startJD + i * step, endJD);
+    const s1 = planetSpeed(name, t1);
+    if (s1 === 0 && t1 < endJD) {
+      out.push(t1);
+    } else if (s0 !== 0 && (s0 < 0) !== (s1 < 0)) {
+      out.push(bisectRoot(jd => planetSpeed(name, jd), t0, t1, s0));
+    }
+    t0 = t1; s0 = s1;
+  }
+  return out;
+}
+
+// natalPoints: [{name, lon, house}], cusps: 1-indexed array.
+// options: {transitPlanets:[names], angles:[deg], houses:[1..12],
+//           showHouseIngress, showSignIngress, showStations, showPhases}
+// Returns events sorted by jd: {jd, type, transit, natal, aspect, house, sign, lon}
+function findTransitEvents(natalPoints, cusps, year, month, options) {
+  const startJD = julianDay(year, month, 1, -9); // 00:00 JST
+  const endJD = month === 12 ? julianDay(year + 1, 1, 1, -9) : julianDay(year, month + 1, 1, -9);
+  const houseSet = new Set(options.houses);
+  const events = [];
+
+  for (const name of options.transitPlanets) {
+    const samples = sampleLongitudes(name, startJD, endJD);
+
+    // Exact aspects to natal points
+    for (const np of natalPoints) {
+      if (!houseSet.has(np.house)) continue;
+      for (const angle of options.angles) {
+        const asp = ASPECTS.find(a => a.angle === angle);
+        const targets = (angle === 0 || angle === 180)
+          ? [norm360(np.lon + angle)]
+          : [norm360(np.lon + angle), norm360(np.lon - angle)];
+        for (const target of targets) {
+          for (const jd of longitudeCrossings(name, target, startJD, endJD, samples)) {
+            events.push({ jd, type: "aspect", transit: name, natal: np.name,
+                          aspect: asp, house: np.house, lon: transitLongitude(name, jd) });
+          }
+        }
+      }
+    }
+
+    // Sign ingress
+    if (options.showSignIngress) {
+      for (let s = 0; s < 12; s++) {
+        for (const jd of longitudeCrossings(name, s * 30, startJD, endJD, samples)) {
+          const dir = planetSpeed(name, jd) >= 0 ? 1 : -1;
+          const entered = ((s + (dir > 0 ? 0 : -1)) % 12 + 12) % 12;
+          events.push({ jd, type: "signIngress", transit: name, sign: entered,
+                        lon: transitLongitude(name, jd) });
+        }
+      }
+    }
+
+    // House ingress (crossing a natal cusp; entered house depends on direction)
+    if (options.showHouseIngress) {
+      for (let h = 1; h <= 12; h++) {
+        for (const jd of longitudeCrossings(name, cusps[h], startJD, endJD, samples)) {
+          const dir = planetSpeed(name, jd) >= 0 ? 1 : -1;
+          const entered = dir > 0 ? h : (h === 1 ? 12 : h - 1);
+          if (!houseSet.has(entered)) continue;
+          events.push({ jd, type: "houseIngress", transit: name, house: entered,
+                        lon: transitLongitude(name, jd) });
+        }
+      }
+    }
+
+    // Stations
+    if (options.showStations) {
+      for (const jd of findStations(name, startJD, endJD)) {
+        const before = planetSpeed(name, jd - 0.5);
+        events.push({ jd, type: before >= 0 ? "stationRetro" : "stationDirect",
+                      transit: name, lon: transitLongitude(name, jd) });
+      }
+    }
+  }
+
+  // New / full moon (always, regardless of Moon checkbox; ~2 per month)
+  if (options.showPhases) {
+    const step = 0.25;
+    const elong = jd => signedDiff180(transitLongitude("月", jd) - transitLongitude("太陽", jd));
+    for (const [type, target] of [["newMoon", 0], ["fullMoon", 180]]) {
+      const f = jd => signedDiff180(elong(jd) - target);
+      let t0 = startJD, f0 = f(t0);
+      const n = Math.ceil((endJD - startJD) / step);
+      for (let i = 1; i <= n; i++) {
+        const t1 = Math.min(startJD + i * step, endJD);
+        const f1 = f(t1);
+        let root = null;
+        if (f1 === 0 && t1 < endJD) root = t1;
+        else if (f0 !== 0 && (f0 < 0) !== (f1 < 0) && Math.abs(f1 - f0) < 180)
+          root = bisectRoot(f, t0, t1, f0);
+        if (root !== null)
+          events.push({ jd: root, type, transit: "月", lon: transitLongitude("月", root) });
+        t0 = t1; f0 = f1;
+      }
+    }
+  }
+
+  events.sort((a, b) => a.jd - b.jd);
+  // De-duplicate near-identical events (grid-boundary double counts)
+  const deduped = [];
+  for (const e of events) {
+    const key = [e.type, e.transit, e.natal || "", e.aspect ? e.aspect.angle : "",
+                 e.house || "", e.sign ?? ""].join("|");
+    const prev = deduped[deduped.length - 1];
+    if (prev && prev._key === key && e.jd - prev.jd < 0.003) continue;
+    e._key = key;
+    deduped.push(e);
+  }
+  for (const e of deduped) delete e._key;
+  return deduped;
+}
+
+function jdToJst(jd) {
+  const d = new Date((jd - 2440587.5) * 86400000 + 9 * 3600000);
+  return {
+    year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate(),
+    hour: d.getUTCHours(), minute: d.getUTCMinutes(), weekday: d.getUTCDay()
+  };
+}
+
+function formatTransitEvent(e) {
+  const glyph = PLANET_GLYPHS[e.transit] || "";
+  switch (e.type) {
+    case "aspect":
+      return `トランジット${e.transit}${glyph} ${e.aspect.symbol} ネイタル${e.natal}（${e.house}ハウス・${e.aspect.name}）`;
+    case "signIngress":
+      return `トランジット${e.transit}${glyph}が${SIGNS[e.sign]}へ`;
+    case "houseIngress":
+      return `トランジット${e.transit}${glyph}が${e.house}ハウスへ（${SIGNS[signIndex(e.lon)]} ${signDeg(e.lon).toFixed(1)}°）`;
+    case "stationRetro":
+      return `${e.transit}${glyph} 逆行開始（${SIGNS[signIndex(e.lon)]} ${signDeg(e.lon).toFixed(1)}°）`;
+    case "stationDirect":
+      return `${e.transit}${glyph} 順行再開（${SIGNS[signIndex(e.lon)]} ${signDeg(e.lon).toFixed(1)}°）`;
+    case "newMoon":
+      return `🌑 新月（${SIGNS[signIndex(e.lon)]} ${signDeg(e.lon).toFixed(1)}°）`;
+    case "fullMoon":
+      return `🌕 満月（${SIGNS[signIndex(e.lon)]} ${signDeg(e.lon).toFixed(1)}°）`;
+    default:
+      return e.type;
+  }
+}
 // === CALC END ===
 
 // ---- Prefectures (capital lat/lon) ----
@@ -1094,14 +1367,15 @@ function compatibilityHtml(ca, cb) {
 window.calcCharts = function () {
   const out = document.getElementById("chartResult");
   const a = readPerson("A", "依頼者");
-  if (a.error) { out.innerHTML = `<p class="error">⚠ ${a.error}</p>`; return; }
-  if (a.status === "blank") { out.innerHTML = "<p>依頼者の生年月日を入れてね🐣</p>"; return; }
+  if (a.error) { lastNatalCharts = { A: null, B: null }; syncTransitTarget(); renderTransitCalendar(); out.innerHTML = `<p class="error">⚠ ${a.error}</p>`; return; }
+  if (a.status === "blank") { lastNatalCharts = { A: null, B: null }; syncTransitTarget(); renderTransitCalendar(); out.innerHTML = "<p>依頼者の生年月日を入れてね🐣</p>"; return; }
   const b = readPerson("B", "お相手");
-  if (b.error) { out.innerHTML = `<p class="error">⚠ ${b.error}</p>`; return; }
+  if (b.error) { lastNatalCharts = { A: null, B: null }; syncTransitTarget(); renderTransitCalendar(); out.innerHTML = `<p class="error">⚠ ${b.error}</p>`; return; }
   const ca = computeChart(a);
+  let cb = null;
   let html = personHtml("依頼者", a, ca);
   if (b.status === "ok") {
-    const cb = computeChart(b);
+    cb = computeChart(b);
     html += personHtml("お相手", b, cb);
     const syn = findAspects(ca.planetList, cb.planetList, false);
     const items = syn.length
@@ -1114,7 +1388,136 @@ window.calcCharts = function () {
     html += compatibilityHtml(ca, cb);
   }
   out.innerHTML = html;
+  lastNatalCharts = {
+    A: { person: a, chart: ca },
+    B: cb ? { person: b, chart: cb } : null
+  };
+  syncTransitTarget();
+  renderTransitCalendar();
 };
+
+// ---- Transit calendar UI ----
+let lastNatalCharts = { A: null, B: null };
+
+function buildChips(containerId, items) {
+  // items: [{value, label, checked}]
+  document.getElementById(containerId).innerHTML = items.map(it =>
+    `<label class="chip"><input type="checkbox" value="${it.value}"${it.checked ? " checked" : ""}>${it.label}</label>`
+  ).join("");
+}
+function checkedValues(containerId) {
+  return [...document.querySelectorAll(`#${containerId} input:checked`)].map(el => el.value);
+}
+
+function initTransitCalendar() {
+  buildChips("tcTransitChecks", PLANETS.map(([name]) => ({
+    value: name, label: `${name}${PLANET_GLYPHS[name] || ""}`, checked: name !== "月"
+  })));
+  buildChips("tcNatalChecks", [
+    ...PLANETS.map(([name]) => ({ value: name, label: `${name}${PLANET_GLYPHS[name] || ""}`, checked: true })),
+    { value: "ASC", label: "ASC", checked: true },
+    { value: "MC", label: "MC", checked: true }
+  ]);
+  buildChips("tcAngleChecks", ASPECTS.map(a => ({
+    value: String(a.angle), label: `${a.symbol} ${a.name}${a.angle}°`, checked: true
+  })));
+  buildChips("tcHouseChecks", Array.from({ length: 12 }, (_, i) => ({
+    value: String(i + 1), label: `${i + 1}`, checked: true
+  })));
+  const now = new Date();
+  document.getElementById("tcYear").value = now.getFullYear();
+  document.getElementById("tcMonth").value = now.getMonth() + 1;
+  document.getElementById("tcShow").addEventListener("click", renderTransitCalendar);
+  document.getElementById("tcPrevMonth").addEventListener("click", () => shiftTransitMonth(-1));
+  document.getElementById("tcNextMonth").addEventListener("click", () => shiftTransitMonth(1));
+  document.querySelectorAll('input[name="tcTarget"]').forEach(el =>
+    el.addEventListener("change", renderTransitCalendar));
+}
+
+function shiftTransitMonth(delta) {
+  let y = parseInt(document.getElementById("tcYear").value, 10);
+  let m = parseInt(document.getElementById("tcMonth").value, 10);
+  if (!Number.isFinite(y) || !Number.isFinite(m)) {
+    const now = new Date();
+    y = now.getFullYear(); m = now.getMonth() + 1;
+  }
+  m += delta;
+  if (m < 1) { m = 12; y -= 1; }
+  if (m > 12) { m = 1; y += 1; }
+  document.getElementById("tcYear").value = y;
+  document.getElementById("tcMonth").value = m;
+  renderTransitCalendar();
+}
+
+function syncTransitTarget() {
+  const radioB = document.getElementById("tcTargetB");
+  radioB.disabled = !lastNatalCharts.B;
+  if (!lastNatalCharts.B && radioB.checked) {
+    document.getElementById("tcTargetA").checked = true;
+  }
+}
+
+function renderTransitCalendar() {
+  const out = document.getElementById("transitResult");
+  const targetKey = document.querySelector('input[name="tcTarget"]:checked')?.value || "A";
+  const entry = lastNatalCharts[targetKey];
+  if (!entry) {
+    out.innerHTML = "<p class=\"note\">先に生年月日を入れて計算してね🐣</p>";
+    return;
+  }
+  const year = parseInt(normalizeDigits(document.getElementById("tcYear").value), 10);
+  const month = parseInt(normalizeDigits(document.getElementById("tcMonth").value), 10);
+  if (!Number.isFinite(year) || year < 1900 || year > 2100 || !Number.isFinite(month) || month < 1 || month > 12) {
+    out.innerHTML = "<p class=\"error\">⚠ 表示する年・月を確認してね🐣（年は1900〜2100、月は1〜12）</p>";
+    return;
+  }
+  const natalSelected = new Set(checkedValues("tcNatalChecks"));
+  const natalPoints = entry.chart.planetList
+    .filter(pl => natalSelected.has(pl.name))
+    .map(pl => ({ name: pl.name, lon: pl.lon, house: pl.house }));
+  if (natalSelected.has("ASC"))
+    natalPoints.push({ name: "ASC", lon: entry.chart.cusps[1], house: 1 });
+  if (natalSelected.has("MC"))
+    natalPoints.push({ name: "MC", lon: entry.chart.cusps[10], house: 10 });
+
+  const events = findTransitEvents(natalPoints, entry.chart.cusps, year, month, {
+    transitPlanets: checkedValues("tcTransitChecks"),
+    angles: checkedValues("tcAngleChecks").map(Number),
+    houses: checkedValues("tcHouseChecks").map(Number),
+    showHouseIngress: document.getElementById("tcHouseIngress").checked,
+    showSignIngress: document.getElementById("tcSignIngress").checked,
+    showStations: document.getElementById("tcStations").checked,
+    showPhases: document.getElementById("tcPhases").checked
+  });
+
+  const targetLabel = targetKey === "A" ? "依頼者" : "お相手";
+  let html = `<h3>${year}年${month}月（${targetLabel}）</h3>`;
+  if (!entry.chart.timeKnown) {
+    html += "<p class=\"note\">出生時刻不明のため、ASC・MC・ハウスはサンライズチャート基準です。</p>";
+  }
+  if (!events.length) {
+    html += "<p>この条件で表示できるイベントはありません。</p>";
+    out.innerHTML = html;
+    return;
+  }
+  const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
+  let currentDay = null;
+  for (const e of events) {
+    const j = jdToJst(e.jd);
+    const dayKey = `${j.month}/${j.day}`;
+    if (dayKey !== currentDay) {
+      if (currentDay !== null) html += "</ul>";
+      html += `<h4>${j.month}月${j.day}日（${WEEKDAYS[j.weekday]}）</h4><ul class="compact">`;
+      currentDay = dayKey;
+    }
+    const hh = String(j.hour).padStart(2, "0");
+    const mm = String(j.minute).padStart(2, "0");
+    html += `<li>${hh}:${mm}　${formatTransitEvent(e)}</li>`;
+  }
+  html += "</ul>";
+  out.innerHTML = html;
+}
+initTransitCalendar();
 </script>
 </body>
 </html>
