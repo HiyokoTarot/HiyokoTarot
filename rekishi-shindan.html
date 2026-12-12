@@ -259,6 +259,27 @@
       .ranking-name small { display: block; font-family: "Zen Kaku Gothic New", sans-serif; font-size: 12px; color: var(--sub); font-weight: 400; }
       .ranking-score { color: var(--vermillion); font-weight: 700; font-size: 19px; white-space: nowrap; }
       .ranking-score small { color: var(--sub); font-size: 12px; font-weight: 400; }
+      .request-box { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 16px; }
+      .request-box h3 { font-family: "Shippori Mincho B1", "Hiragino Mincho ProN", serif; font-size: 15.5px; margin: 0 0 4px; letter-spacing: 0.05em; }
+      .request-box .request-note { color: var(--sub); font-size: 13px; margin: 0 0 10px; }
+      .request-row { display: flex; gap: 8px; flex-wrap: wrap; }
+      .request-row input {
+        flex: 1 1 180px; min-width: 0; min-height: 50px; font-size: 16px;
+        border: 1.5px solid var(--line); border-radius: 8px; background: var(--card-2);
+        color: var(--ink); font-family: inherit; padding: 8px 12px;
+      }
+      .request-row input:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+      .request-row button {
+        flex: 0 1 auto; min-height: 50px; background: var(--primary); color: var(--primary-ink);
+        border: 1px solid var(--primary); box-shadow: inset 0 -2px 0 var(--gold);
+        font-size: 15px; letter-spacing: 0.05em;
+      }
+      .request-row button:disabled { opacity: 0.55; cursor: default; }
+      .request-status { font-size: 14px; margin: 10px 0 0; display: none; }
+      .request-status.show { display: block; }
+      .request-status.ok { color: var(--gold); font-weight: 700; }
+      .request-status.ng { color: var(--vermillion); }
+      .request-fine { color: var(--sub); font-size: 12px; margin: 8px 0 0; }
     </style>
   </head>
   <body>
@@ -401,6 +422,16 @@
           <p class="hist-count" id="hist-count" aria-live="polite"></p>
           <div class="selected-hist" id="selected-hist"></div>
           <div id="hist-candidates"></div>
+          <div class="request-box">
+            <h3>リストにいない歴史人物のリクエスト</h3>
+            <p class="request-note">占ってほしい人物が見つからないときは、名前を送ってください🐣</p>
+            <div class="request-row">
+              <input id="request-name" type="text" placeholder="人物名（例：佐々成政）" maxlength="50" autocomplete="off" aria-label="リクエストする人物名" />
+              <button id="request-send" type="button">リクエストを送る</button>
+            </div>
+            <p class="request-status" id="request-status" role="status" aria-live="polite"></p>
+            <p class="request-fine">個人情報は送信されません。リクエストは追加をお約束するものではありません。</p>
+          </div>
         </section>
 
         <p class="error" id="compat-error" role="alert"></p>
@@ -1698,6 +1729,51 @@
         fillRandom("a");
         if (compatMode === "person") fillRandom("b");
         runCompat();
+      });
+
+      // --- リストにいない歴史人物のリクエスト送信 ---
+      var REQUEST_ENDPOINT = "https://script.google.com/macros/s/AKfycbxN64Olt4XBuetIm7kaIf5_Ku-0vZAVMLC1f1RznxsVCKEAWCJQqpiDCwjw8aS-WQ1o/exec";
+      var requestNameInput = document.getElementById("request-name");
+      var requestSendBtn = document.getElementById("request-send");
+      var requestStatus = document.getElementById("request-status");
+      function showRequestStatus(message, ok) {
+        requestStatus.textContent = message;
+        requestStatus.className = "request-status show " + (ok ? "ok" : "ng");
+      }
+      function sendRequest() {
+        var name = requestNameInput.value.trim();
+        if (!name) {
+          showRequestStatus("人物名を入力してください。", false);
+          requestNameInput.focus();
+          return;
+        }
+        if (name.length > 50) {
+          showRequestStatus("人物名は50文字以内で入力してください。", false);
+          return;
+        }
+        requestSendBtn.disabled = true;
+        requestSendBtn.textContent = "送信中…";
+        fetch(REQUEST_ENDPOINT, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain" },
+          body: JSON.stringify({ name: name })
+        }).then(function () {
+          requestNameInput.value = "";
+          showRequestStatus("ありがとうございます！リクエストを受け付けました🐣", true);
+        }).catch(function () {
+          showRequestStatus("送信できませんでした。通信環境を確認して、もう一度お試しください。", false);
+        }).then(function () {
+          requestSendBtn.disabled = false;
+          requestSendBtn.textContent = "リクエストを送る";
+        });
+      }
+      requestSendBtn.addEventListener("click", sendRequest);
+      requestNameInput.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          sendRequest();
+        }
       });
     </script>
   </body>
