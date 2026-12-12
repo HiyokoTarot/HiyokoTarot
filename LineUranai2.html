@@ -102,6 +102,18 @@
     #transitResult h4 { margin: 16px 0 4px; }
     #housePeriods h4 { margin: 12px 0 2px; }
     #transitResult ul { margin-top: 2px; }
+    table.tcTable { border-collapse: collapse; font-size: 14px; margin: 8px 0 16px; }
+    table.tcTable th, table.tcTable td {
+      border: 1px solid #d8b8b2; padding: 6px 8px; text-align: left;
+      vertical-align: top; line-height: 1.5; word-break: break-word;
+    }
+    table.tcTable th { background: #f7e3dc; white-space: nowrap; }
+    table.tcTable td.tcDate { white-space: nowrap; font-weight: bold; background: #fffaf8; }
+    table.tcTable td.tcDate.sat { color: #3a6ea5; }
+    table.tcTable td.tcDate.sun { color: #b3261e; }
+    table.tcTable td.tcTime { white-space: nowrap; }
+    table.tcTable td.tcPlanet { white-space: nowrap; font-weight: bold; background: #fffaf8; }
+    table.tcTable td.tcHouse { white-space: nowrap; text-align: center; }
     @media (max-width: 560px) {
       .card { flex-direction: column; align-items: center; gap: 12px; padding: 16px; }
       .cardText { width: 100%; }
@@ -970,11 +982,11 @@ function formatTransitEvent(e) {
   const glyph = PLANET_GLYPHS[e.transit] || "";
   switch (e.type) {
     case "aspect":
-      return `トランジット${e.transit}${glyph} ${e.aspect.symbol} ネイタル${e.natal}（${e.house}ハウス・${e.aspect.name}）`;
+      return `${e.transit}${glyph} ${e.aspect.symbol} ${e.natal}（${e.house}ハウス）`;
     case "signIngress":
-      return `トランジット${e.transit}${glyph}が${SIGNS[e.sign]}へ`;
+      return `${e.transit}${glyph}が${SIGNS[e.sign]}へ`;
     case "houseIngress":
-      return `トランジット${e.transit}${glyph}が${e.house}ハウスへ（${SIGNS[signIndex(e.lon)]} ${signDeg(e.lon).toFixed(1)}°）`;
+      return `${e.transit}${glyph}が${e.house}ハウスへ（${SIGNS[signIndex(e.lon)]} ${signDeg(e.lon).toFixed(1)}°）`;
     case "stationRetro":
       return `${e.transit}${glyph} 逆行開始（${SIGNS[signIndex(e.lon)]} ${signDeg(e.lon).toFixed(1)}°）`;
     case "stationDirect":
@@ -1579,20 +1591,28 @@ function renderTransitCalendar() {
     html += "<p>この条件で表示できるイベントはありません。</p>";
   } else {
     const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
-    let currentDay = null;
+    const byDay = [];
     for (const e of events) {
       const j = jdToJst(e.jd);
-      const dayKey = `${j.month}/${j.day}`;
-      if (dayKey !== currentDay) {
-        if (currentDay !== null) html += "</ul>";
-        html += `<h4>${j.month}月${j.day}日（${WEEKDAYS[j.weekday]}）</h4><ul class="compact">`;
-        currentDay = dayKey;
-      }
-      const hh = String(j.hour).padStart(2, "0");
-      const mm = String(j.minute).padStart(2, "0");
-      html += `<li>${hh}:${mm}　${formatTransitEvent(e)}</li>`;
+      const dayKey = `${j.year}/${j.month}/${j.day}`;
+      const last = byDay[byDay.length - 1];
+      if (last && last.dayKey === dayKey) last.items.push({ e, j });
+      else byDay.push({ dayKey, j, items: [{ e, j }] });
     }
-    html += "</ul>";
+    html += '<table class="tcTable"><thead><tr><th>日付</th><th>時刻</th><th>内容</th></tr></thead><tbody>';
+    for (const day of byDay) {
+      const weekendClass = day.j.weekday === 6 ? " sat" : day.j.weekday === 0 ? " sun" : "";
+      day.items.forEach(({ e, j }, i) => {
+        const hh = String(j.hour).padStart(2, "0");
+        const mm = String(j.minute).padStart(2, "0");
+        html += "<tr>";
+        if (i === 0) {
+          html += `<td class="tcDate${weekendClass}" rowspan="${day.items.length}">${day.j.month}/${day.j.day}（${WEEKDAYS[day.j.weekday]}）</td>`;
+        }
+        html += `<td class="tcTime">${hh}:${mm}</td><td>${formatTransitEvent(e)}</td></tr>`;
+      });
+    }
+    html += "</tbody></table>";
   }
 
   // House entry/exit periods overlapping this month (same target, month,
@@ -1604,22 +1624,29 @@ function renderTransitCalendar() {
   if (!periods.length) {
     html += "<p>この条件で表示できる期間はありません。</p>";
   } else {
-    let currentPlanet = null;
+    const byPlanet = [];
     for (const per of periods) {
-      if (per.planet !== currentPlanet) {
-        if (currentPlanet !== null) html += "</ul>";
-        html += `<h4>${per.planet}${PLANET_GLYPHS[per.planet] || ""}</h4><ul class="compact">`;
-        currentPlanet = per.planet;
-      }
-      const entryText = per.entryJD !== null
-        ? `${formatJdJst(per.entryJD)} 入室`
-        : `${jdToJst(per.entryLimitJD).year}年${jdToJst(per.entryLimitJD).month}月以前から入室中`;
-      const exitText = per.exitJD !== null
-        ? `${formatJdJst(per.exitJD)} 退室`
-        : `${jdToJst(per.exitLimitJD).year}年${jdToJst(per.exitLimitJD).month}月以降まで入室中`;
-      html += `<li>${per.house}ハウス：${entryText} → ${exitText}</li>`;
+      const last = byPlanet[byPlanet.length - 1];
+      if (last && last.planet === per.planet) last.items.push(per);
+      else byPlanet.push({ planet: per.planet, items: [per] });
     }
-    html += "</ul>";
+    html += '<table class="tcTable"><thead><tr><th>天体</th><th>ハウス</th><th>入室</th><th>退室</th></tr></thead><tbody>';
+    for (const group of byPlanet) {
+      group.items.forEach((per, i) => {
+        const entryText = per.entryJD !== null
+          ? formatJdJst(per.entryJD)
+          : `${jdToJst(per.entryLimitJD).year}年${jdToJst(per.entryLimitJD).month}月以前から`;
+        const exitText = per.exitJD !== null
+          ? formatJdJst(per.exitJD)
+          : `${jdToJst(per.exitLimitJD).year}年${jdToJst(per.exitLimitJD).month}月以降まで`;
+        html += "<tr>";
+        if (i === 0) {
+          html += `<td class="tcPlanet" rowspan="${group.items.length}">${group.planet}${PLANET_GLYPHS[group.planet] || ""}</td>`;
+        }
+        html += `<td class="tcHouse">${per.house}</td><td>${entryText}</td><td>${exitText}</td></tr>`;
+      });
+    }
+    html += "</tbody></table>";
   }
   html += "<p class=\"note\">入室・退室の時刻は近似計算による目安です。逆行で出入りを繰り返す場合は期間が分かれて表示されます。</p></details>";
   out.innerHTML = html;
