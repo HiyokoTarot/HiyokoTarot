@@ -195,13 +195,13 @@
   </div>
   <details id="tcFilters">
     <summary>絞り込み（初期設定：月以外のトランジット天体／ネイタル全天体＋ASC・MC／角度全部／ハウス全部）</summary>
-    <h3>トランジット天体</h3>
+    <h3>トランジット天体 <button class="small tcAllBtn" type="button" data-group="tcTransitChecks" data-check="1">全部入れる</button> <button class="small tcAllBtn" type="button" data-group="tcTransitChecks" data-check="0">全部外す</button></h3>
     <div class="chipGroup" id="tcTransitChecks"></div>
-    <h3>ネイタル天体</h3>
+    <h3>ネイタル天体 <button class="small tcAllBtn" type="button" data-group="tcNatalChecks" data-check="1">全部入れる</button> <button class="small tcAllBtn" type="button" data-group="tcNatalChecks" data-check="0">全部外す</button></h3>
     <div class="chipGroup" id="tcNatalChecks"></div>
-    <h3>角度</h3>
+    <h3>角度 <button class="small tcAllBtn" type="button" data-group="tcAngleChecks" data-check="1">全部入れる</button> <button class="small tcAllBtn" type="button" data-group="tcAngleChecks" data-check="0">全部外す</button></h3>
     <div class="chipGroup" id="tcAngleChecks"></div>
-    <h3>ハウス（ネイタル天体の所在ハウス／ハウス移動先）</h3>
+    <h3>ハウス（ネイタル天体の所在ハウス／ハウス移動先） <button class="small tcAllBtn" type="button" data-group="tcHouseChecks" data-check="1">全部入れる</button> <button class="small tcAllBtn" type="button" data-group="tcHouseChecks" data-check="0">全部外す</button></h3>
     <div class="chipGroup" id="tcHouseChecks"></div>
     <h3>イベント</h3>
     <div class="chipGroup">
@@ -1524,6 +1524,12 @@ function initTransitCalendar() {
   document.getElementById("tcNextMonth").addEventListener("click", () => shiftTransitMonth(1));
   document.querySelectorAll('input[name="tcTarget"]').forEach(el =>
     el.addEventListener("change", renderTransitCalendar));
+  document.querySelectorAll(".tcAllBtn").forEach(btn =>
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(`#${btn.dataset.group} input[type="checkbox"]`)
+        .forEach(el => { el.checked = btn.dataset.check === "1"; });
+      renderTransitCalendar();
+    }));
 }
 
 function shiftTransitMonth(delta) {
