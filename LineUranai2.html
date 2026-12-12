@@ -555,7 +555,7 @@ function meishiki(year, month, day, hourOrNull) {
   };
 }
 // ---- Numerology （数秘） ----
-// Red-bold memos from user's spreadsheet 「ヒヨコ占い」/「数秘術」 tab (all 12 numbers, including partial-cell rich text)
+// Red-bold memos from user's spreadsheet 「ヒヨコ占い」/「数秘術」 tab (only these numbers have them)
 // Keywords from column A of the same tab (her own words for each number)
 const NUMEROLOGY_KEYWORDS = {
   1: "始まり・リーダー・開拓者",
@@ -572,17 +572,9 @@ const NUMEROLOGY_KEYWORDS = {
   33: "愛と奉仕"
 };
 const NUMEROLOGY_MEMOS = {
-  1: "「じゃあ私はどうすればいい？」",
   2: "まずは気持ちを受け止めてあげる。",
   3: "ちょっと感情を乗せて、楽しく！",
-  4: "「……で、今どういう状況？😂」",
-  5: "「で、この先どうなるの!?」",
   6: "まずは「好き」という気持ちを否定しない。",
-  7: "理由や背景",
-  8: "「で、私は何をすればいい？」",
-  9: "「私はどうしたい？」",
-  11: "「なんとなく感じていること」",
-  22: "「じゃあ、そこに行くために何が必要？」",
   33: "まずは感情をまるごと受け止める。"
 };
 function digitSum(n) {
@@ -1049,8 +1041,8 @@ function formatTransitEvent(e) {
 }
 
 // ---- House entry/exit periods for transit planets ----
-// How far back/forward to search for the actual entry/exit of the period
-// overlapping the display month. Slow planets can stay in one house far
+// How far back/forward to search for the actual entry/exit of the periods
+// overlapping the display year. Slow planets can stay in one house far
 // longer than this; those are labelled 「◯年◯月以前から／以降まで」.
 const HOUSE_PERIOD_LIMIT_DAYS = {
   "月": 60, "太陽": 400, "水星": 400, "金星": 400, "火星": 800,
@@ -1073,17 +1065,18 @@ function cuspCrossings(name, cusps, startJD, endJD) {
   return out.filter((c, i) => i === 0 || c.jd - out[i - 1].jd > 0.003);
 }
 
-// Periods (entry -> exit) overlapping the display month, per selected transit
+// Periods (entry -> exit) overlapping the display year (Jan 1 - Dec 31),
+// per selected transit
 // planet and house. entryJD/exitJD are null when the actual crossing lies
 // beyond the search limit; entryLimitJD/exitLimitJD give the label date.
 // Sorted by planet (Sun->Pluto order as given), then entry date.
-function findHousePeriods(cusps, year, month, transitPlanets, houses) {
+function findHousePeriods(cusps, year, transitPlanets, houses) {
   const key = [cusps.slice(1).map(c => c.toFixed(4)).join(","),
-               year, month, transitPlanets.join(","), houses.join(",")].join("|");
+               year, transitPlanets.join(","), houses.join(",")].join("|");
   if (housePeriodCache.has(key)) return housePeriodCache.get(key);
 
-  const startJD = julianDay(year, month, 1, -9); // 00:00 JST
-  const endJD = month === 12 ? julianDay(year + 1, 1, 1, -9) : julianDay(year, month + 1, 1, -9);
+  const startJD = julianDay(year, 1, 1, -9); // Jan 1 00:00 JST
+  const endJD = julianDay(year + 1, 1, 1, -9);
   const houseSet = new Set(houses);
   const periods = [];
 
@@ -1098,13 +1091,13 @@ function findHousePeriods(cusps, year, month, transitPlanets, houses) {
     const next = after.length ? after[0] : null;
 
     // Period boundaries: prev crossing (or unknown), each crossing during
-    // the month, and the next crossing after the month (or unknown).
+    // the year, and the next crossing after the year (or unknown).
     const bounds = [prev, ...during, next];
     for (let i = 0; i < bounds.length - 1; i++) {
       const entry = bounds[i], exit = bounds[i + 1];
       const entryJD = entry ? entry.jd : null;
       const exitJD = exit ? exit.jd : null;
-      // Skip periods that only touch the month at an instant.
+      // Skip periods that only touch the year at an instant.
       if (exitJD !== null && exitJD <= startJD) continue;
       if (entryJD !== null && entryJD >= endJD) continue;
       const house = entry ? entry.house
@@ -1678,12 +1671,13 @@ function renderTransitCalendar() {
     html += "</tbody></table>";
   }
 
-  // House entry/exit periods overlapping this month (same target, month,
-  // transit-planet and house filters as the calendar above).
-  const periods = findHousePeriods(entry.chart.cusps, year, month,
+  // House entry/exit periods overlapping the display year (same target,
+  // transit-planet and house filters as the calendar above). Collapsed by
+  // default; the event calendar itself stays monthly.
+  const periods = findHousePeriods(entry.chart.cusps, year,
     checkedValues("tcTransitChecks"),
     checkedValues("tcHouseChecks").map(Number));
-  html += `<details id="housePeriods" open><summary>🏠 ハウス入室・退室（${year}年${month}月に重なる期間）</summary>`;
+  html += `<details id="housePeriods"><summary>🏠 ハウス入室・退室（${year}年分）</summary>`;
   if (!periods.length) {
     html += "<p>この条件で表示できる期間はありません。</p>";
   } else {
