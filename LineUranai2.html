@@ -554,6 +554,31 @@ function meishiki(year, month, day, hourOrNull) {
     boundary: nearSetsuBoundary(month, day)
   };
 }
+// ---- Numerology （数秘） ----
+// Red-bold memos from user's spreadsheet 「ヒヨコ占い」/「数秘術」 tab (only these numbers have them)
+const NUMEROLOGY_MEMOS = {
+  2: "まずは気持ちを受け止めてあげる。",
+  3: "ちょっと感情を乗せて、楽しく！",
+  6: "まずは「好き」という気持ちを否定しない。",
+  33: "まずは感情をまるごと受け止める。"
+};
+function digitSum(n) {
+  return String(n).split("").reduce((a, ch) => a + Number(ch), 0);
+}
+function reduceNumerology(sum) {
+  const steps = [sum];
+  while (sum > 9 && ![11, 22, 33].includes(sum)) {
+    sum = digitSum(sum);
+    steps.push(sum);
+  }
+  return { number: sum, steps };
+}
+function numerology(year, month, day) {
+  const digits = `${year}${String(month).padStart(2, "0")}${String(day).padStart(2, "0")}`;
+  const sum = digits.split("").reduce((a, ch) => a + Number(ch), 0);
+  const { number, steps } = reduceNumerology(sum);
+  return { number, steps, memo: NUMEROLOGY_MEMOS[number] || null };
+}
 // ---- Compatibility relations (information only) ----
 const STAR_ELEMENT = ["", "水","土","木","木","土","金","金","土","火"];
 // 相生 cycle: 木→火→土→金→水→木 ; 相剋: 木剋土・土剋水・水剋火・火剋金・金剋木
@@ -1352,6 +1377,14 @@ function pillarText(p) {
   return `${STEMS[p.stem]}（${STEM_ELEMENT[p.stem]}）${BRANCHES[p.branch]}（${BRANCH_ELEMENT[p.branch]}）`;
 }
 
+function numerologyHtml(p) {
+  const num = numerology(p.y, p.m, p.d);
+  const trace = `${p.y}/${p.m}/${p.d} → ${num.steps.join(" → ")}`;
+  const memo = num.memo
+    ? `<br><span style="color:#c0392b;font-weight:bold">${num.memo}</span>` : "";
+  return `<p>数秘：${num.number} <span class="note">（${trace}）</span>${memo}</p>`;
+}
+
 function personHtml(label, p, c) {
   const planetRows = c.planetList.map(pl =>
     `<tr><td>${pl.name}</td><td>${fmtLon(pl.lon)}</td><td>${pl.house}ハウス</td></tr>`).join("");
@@ -1383,6 +1416,7 @@ function personHtml(label, p, c) {
     <ul class="compact">${aspectItems}</ul>
     <h4>九星</h4>
     <p>本命星：${STAR_NAMES[mei.honmei]}${boundaryNote}／月命星：${STAR_NAMES[mei.getsumei]}${boundaryNote}</p>
+    ${numerologyHtml(p)}
     <h4>命式</h4>
     <table>
       <tr><td>年柱</td><td>${pillarText(mei.yearPillar)}</td></tr>
