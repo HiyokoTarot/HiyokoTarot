@@ -556,6 +556,21 @@ function meishiki(year, month, day, hourOrNull) {
 }
 // ---- Numerology （数秘） ----
 // Red-bold memos from user's spreadsheet 「ヒヨコ占い」/「数秘術」 tab (only these numbers have them)
+// Keywords from column A of the same tab (her own words for each number)
+const NUMEROLOGY_KEYWORDS = {
+  1: "始まり・リーダー・開拓者",
+  2: "協調・サポート・聞き役",
+  3: "表現・創作・楽しさ",
+  4: "安定・努力・職人",
+  5: "変化・自由・冒険",
+  6: "愛情・家庭・育成",
+  7: "探求・研究・オタク気質",
+  8: "成功・経営・お金",
+  9: "奉仕・理想・精神性",
+  11: "直感",
+  22: "現実化",
+  33: "愛と奉仕"
+};
 const NUMEROLOGY_MEMOS = {
   2: "まずは気持ちを受け止めてあげる。",
   3: "ちょっと感情を乗せて、楽しく！",
@@ -577,7 +592,7 @@ function numerology(year, month, day) {
   const digits = `${year}${String(month).padStart(2, "0")}${String(day).padStart(2, "0")}`;
   const sum = digits.split("").reduce((a, ch) => a + Number(ch), 0);
   const { number, steps } = reduceNumerology(sum);
-  return { number, steps, memo: NUMEROLOGY_MEMOS[number] || null };
+  return { number, steps, keyword: NUMEROLOGY_KEYWORDS[number] || "", memo: NUMEROLOGY_MEMOS[number] || null };
 }
 // ---- Compatibility relations (information only) ----
 const STAR_ELEMENT = ["", "水","土","木","木","土","金","金","土","火"];
@@ -1382,7 +1397,7 @@ function numerologyHtml(p) {
   const trace = `${p.y}/${p.m}/${p.d} → ${num.steps.join(" → ")}`;
   const memo = num.memo
     ? `<br><span style="color:#c0392b;font-weight:bold">${num.memo}</span>` : "";
-  return `<p>数秘：${num.number} <span class="note">（${trace}）</span>${memo}</p>`;
+  return `<p>数秘：${num.number}（${num.keyword}） <span class="note">（${trace}）</span>${memo}</p>`;
 }
 
 function personHtml(label, p, c) {
