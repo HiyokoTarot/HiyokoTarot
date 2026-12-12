@@ -982,11 +982,11 @@ function formatTransitEvent(e) {
   const glyph = PLANET_GLYPHS[e.transit] || "";
   switch (e.type) {
     case "aspect":
-      return `${e.transit}${glyph} ${e.aspect.symbol} ${e.natal}（${e.house}ハウス）`;
+      return `${e.transit}${glyph} ${e.aspect.symbol} ${e.natal}（H${e.house}）`;
     case "signIngress":
       return `${e.transit}${glyph}が${SIGNS[e.sign]}へ`;
     case "houseIngress":
-      return `${e.transit}${glyph}が${e.house}ハウスへ（${SIGNS[signIndex(e.lon)]} ${signDeg(e.lon).toFixed(1)}°）`;
+      return `${e.transit}${glyph}がH${e.house}へ（${SIGNS[signIndex(e.lon)]} ${signDeg(e.lon).toFixed(1)}°）`;
     case "stationRetro":
       return `${e.transit}${glyph} 逆行開始（${SIGNS[signIndex(e.lon)]} ${signDeg(e.lon).toFixed(1)}°）`;
     case "stationDirect":
@@ -1643,7 +1643,7 @@ function renderTransitCalendar() {
         if (i === 0) {
           html += `<td class="tcPlanet" rowspan="${group.items.length}">${group.planet}${PLANET_GLYPHS[group.planet] || ""}</td>`;
         }
-        html += `<td class="tcHouse">${per.house}</td><td>${entryText}</td><td>${exitText}</td></tr>`;
+        html += `<td class="tcHouse">H${per.house}</td><td>${entryText}</td><td>${exitText}</td></tr>`;
       });
     }
     html += "</tbody></table>";
