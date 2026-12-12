@@ -555,7 +555,7 @@ function meishiki(year, month, day, hourOrNull) {
   };
 }
 // ---- Numerology （数秘） ----
-// Red-bold memos from user's spreadsheet 「ヒヨコ占い」/「数秘術」 tab (only these numbers have them)
+// Red-bold memos from user's spreadsheet 「ヒヨコ占い」/「数秘術」 tab (all 12 numbers, including partial-cell rich text)
 // Keywords from column A of the same tab (her own words for each number)
 const NUMEROLOGY_KEYWORDS = {
   1: "始まり・リーダー・開拓者",
@@ -572,9 +572,17 @@ const NUMEROLOGY_KEYWORDS = {
   33: "愛と奉仕"
 };
 const NUMEROLOGY_MEMOS = {
+  1: "「じゃあ私はどうすればいい？」",
   2: "まずは気持ちを受け止めてあげる。",
   3: "ちょっと感情を乗せて、楽しく！",
+  4: "「……で、今どういう状況？😂」",
+  5: "「で、この先どうなるの!?」",
   6: "まずは「好き」という気持ちを否定しない。",
+  7: "理由や背景",
+  8: "「で、私は何をすればいい？」",
+  9: "「私はどうしたい？」",
+  11: "「なんとなく感じていること」",
+  22: "「じゃあ、そこに行くために何が必要？」",
   33: "まずは感情をまるごと受け止める。"
 };
 function digitSum(n) {
