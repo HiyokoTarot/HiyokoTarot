@@ -572,17 +572,9 @@ const NUMEROLOGY_KEYWORDS = {
   33: "愛と奉仕"
 };
 const NUMEROLOGY_MEMOS = {
-  1: "結果+今できること",
-  2: "まずは気持ちを受け止める",
+  2: "まずは気持ちを受け止めてあげる。",
   3: "ちょっと感情を乗せて、楽しく！",
-  4: "現在→彼の気持ち→今後",
-  5: "今どうなのか+この先どうなるの!?",
   6: "まずは「好き」という気持ちを否定しない。",
-  7: "理由や背景が見えると、「なるほど！そういうことか！」",
-  8: "気持ち＋現実的なアドバイス",
-  9: "でも最後は、「私はどうしたい？」",
-  11: "「なんとなく感じていること」「直感」「心の動き」など、感覚の部分にも寄り添う",
-  22: "「可能性はありますが、そこに向かうには○○がポイントです」",
   33: "まずは感情をまるごと受け止める。"
 };
 function digitSum(n) {
@@ -1516,6 +1508,43 @@ function compatibilityHtml(ca, cb) {
     <ul class="compact">${crossItems}</ul>`;
 }
 
+let copySummaryText = "";
+function summaryText(label, p, c) {
+  const num = numerology(p.y, p.m, p.d);
+  const mei = c.mei;
+  const boundaryNote = mei.boundary ? "（節入り境界）" : "";
+  const balanceText = ["木","火","土","金","水"].map(e => `${e}${mei.balance[e]}`).join("・");
+  const lines = [
+    label,
+    `数秘：${num.number}${num.memo ? ` ${num.memo}` : ""}`,
+    `本命星：${STAR_NAMES[mei.honmei]}${boundaryNote}／月命星：${STAR_NAMES[mei.getsumei]}${boundaryNote}`,
+    `五行バランス：${balanceText}`,
+    "天体（10天体）",
+    ...c.planetList.map(pl => `${pl.name} ${fmtLon(pl.lon)} ${pl.house}ハウス`),
+    "アスペクト（メジャー5種・オーブ1°以内）",
+    ...(c.aspects.length
+      ? c.aspects.map(a => `${a.a} ${a.aspect.symbol} ${a.b}（${a.aspect.name}、オーブ ${a.orb.toFixed(2)}°）`)
+      : ["オーブ1°以内のメジャーアスペクトはありません"])
+  ];
+  return lines.join("\n");
+}
+window.copySummary = async function (btn) {
+  if (!copySummaryText) return;
+  try {
+    await navigator.clipboard.writeText(copySummaryText);
+  } catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = copySummaryText;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    ta.remove();
+  }
+  const orig = btn.textContent;
+  btn.textContent = "コピーしたよ🐣";
+  setTimeout(() => { btn.textContent = orig; }, 1500);
+};
+
 window.calcCharts = function () {
   const out = document.getElementById("chartResult");
   const a = readPerson("A", "依頼者");
@@ -1525,9 +1554,11 @@ window.calcCharts = function () {
   if (b.error) { lastNatalCharts = { A: null, B: null }; syncTransitTarget(); renderTransitCalendar(); out.innerHTML = `<p class="error">⚠ ${b.error}</p>`; return; }
   const ca = computeChart(a);
   let cb = null;
-  let html = personHtml("依頼者", a, ca);
+  copySummaryText = summaryText("依頼者", a, ca);
+  let html = `<p><button class="small" type="button" onclick="copySummary(this)">コピー</button></p>` + personHtml("依頼者", a, ca);
   if (b.status === "ok") {
     cb = computeChart(b);
+    copySummaryText += "\n\n" + summaryText("お相手", b, cb);
     html += personHtml("お相手", b, cb);
     const syn = findAspects(ca.planetList, cb.planetList, false);
     const items = syn.length
