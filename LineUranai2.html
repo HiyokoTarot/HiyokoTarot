@@ -1421,18 +1421,10 @@ function personHtml(label, p, c) {
   const balanceText = ["木","火","土","金","水"].map(e => `${e}${mei.balance[e]}`).join("・");
   return `
     <h3>${label}</h3>
-    <p class="note">${c.chartLabel}</p>
-    <div class="wheelWrap">${wheelSvg({ asc: c.cusps[1], cusps: c.cusps, planets: c.planetList, aspects: c.aspects })}</div>
-    <p class="note" style="text-align:center">${ASPECT_LEGEND}</p>
-    <h4>天体（10天体）</h4>
-    <table><tr><th>天体</th><th>サイン・度数</th><th>ハウス</th></tr>${planetRows}</table>
-    <h4>ハウスと支配星</h4>
-    <table><tr><th>ハウス</th><th>カスプ</th><th>支配星の所在</th></tr>${houseRows.join("")}</table>
-    <h4>アスペクト（メジャー5種・オーブ1°以内）</h4>
-    <ul class="compact">${aspectItems}</ul>
+    <h4>数秘</h4>
+    ${numerologyHtml(p)}
     <h4>九星</h4>
     <p>本命星：${STAR_NAMES[mei.honmei]}${boundaryNote}／月命星：${STAR_NAMES[mei.getsumei]}${boundaryNote}</p>
-    ${numerologyHtml(p)}
     <h4>命式</h4>
     <table>
       <tr><td>年柱</td><td>${pillarText(mei.yearPillar)}</td></tr>
@@ -1441,7 +1433,17 @@ function personHtml(label, p, c) {
       ${hourRow}
     </table>
     <p>五行バランス：${balanceText}</p>
-    <p class="note">節入りは毎年ほぼ同じ日付として近似しています（立春＝2月4日ごろ）。子時は23:00〜01:00で、23:00以降は翌日の日柱として計算しています。</p>`;
+    <p class="note">節入りは毎年ほぼ同じ日付として近似しています（立春＝2月4日ごろ）。子時は23:00〜01:00で、23:00以降は翌日の日柱として計算しています。</p>
+    <h4>ホロスコープ</h4>
+    <p class="note">${c.chartLabel}</p>
+    <div class="wheelWrap">${wheelSvg({ asc: c.cusps[1], cusps: c.cusps, planets: c.planetList, aspects: c.aspects })}</div>
+    <p class="note" style="text-align:center">${ASPECT_LEGEND}</p>
+    <h4>天体（10天体）</h4>
+    <table><tr><th>天体</th><th>サイン・度数</th><th>ハウス</th></tr>${planetRows}</table>
+    <h4>ハウスと支配星</h4>
+    <table><tr><th>ハウス</th><th>カスプ</th><th>支配星の所在</th></tr>${houseRows.join("")}</table>
+    <h4>アスペクト（メジャー5種・オーブ1°以内）</h4>
+    <ul class="compact">${aspectItems}</ul>`;
 }
 
 const ELEMENT_COLORS = { "木":"#7fb069", "火":"#e0653a", "土":"#c8a96e", "金":"#b8a24a", "水":"#3a7ca5" };
