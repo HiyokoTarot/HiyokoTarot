@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>年間天体アスペクト分析</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: sans-serif; background:#722f37; color:#fff3e6; text-align:center; padding:24px 12px 40px; margin:0; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  .sub { font-size:13px; opacity:.85; margin-bottom:16px; }
+  .panel { background:#fff; color:#5a3a3a; border-radius:16px; padding:16px; margin:0 auto 16px; max-width:860px; text-align:left; box-shadow:0 4px 16px rgba(0,0,0,.35); }
+  .panel h2 { font-size:16px; margin:0 0 10px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; }
+  .row .label { font-weight:bold; font-size:13px; min-width:64px; }
+  input[type=number] { width:96px; font-size:18px; padding:6px 8px; border:1px solid #d8b8b2; border-radius:8px; color:#5a3a3a; }
+  button { background:#ffd86b; color:#5a3a3a; border:none; border-radius:999px; padding:9px 20px; font-size:15px; font-weight:bold; cursor:pointer; }
+  button.sub2 { background:#f7e3dc; font-size:13px; padding:6px 14px; }
+  button.active { background:#b3543f; color:#fff3e6; }
+  .chip { display:inline-flex; align-items:center; gap:4px; background:#fff3f7; border:1px solid #e8c8c0; border-radius:999px; padding:4px 10px; font-size:13px; cursor:pointer; user-select:none; }
+  .chip input { margin:0; }
+  .legend { font-size:12.5px; line-height:1.9; }
+  .sw { display:inline-block; width:12px; height:12px; border:1px solid #c9a49c; vertical-align:-1px; margin:0 3px 0 10px; }
+  table.tcTable { border-collapse:collapse; font-size:14px; margin:8px 0 16px; width:100%; }
+  table.tcTable th, table.tcTable td { border:1px solid #d8b8b2; padding:6px 8px; text-align:left; vertical-align:top; line-height:1.5; word-break:break-word; }
+  table.tcTable th { background:#f7e3dc; white-space:nowrap; }
+  table.tcTable td.tcDate { white-space:nowrap; font-weight:bold; }
+  table.tcTable td.tcDate.sat { color:#3a6ea5; }
+  table.tcTable td.tcDate.sun { color:#b3261e; }
+  table.tcTable td.tcTime { white-space:nowrap; }
+  tr.groupHead td { background:#722f37; color:#fff3e6; font-weight:bold; }
+  .asp-conj { color:#e07b1f; font-weight:bold; }
+  .asp-hard { color:#c0392b; font-weight:bold; }
+  .asp-soft { color:#2e7d6b; font-weight:bold; }
+  .eclipse { font-weight:bold; color:#7b2d8b; }
+  .note { font-size:12px; color:#8a6a62; line-height:1.7; }
+  #status { font-size:13px; margin:6px 0; }
+  textarea#tsvFallback { width:100%; height:120px; display:none; margin-top:8px; font-size:12px; }
+  @media (max-width:560px){ h1{font-size:20px;} table.tcTable{font-size:13px;} }
+</style>
+</head>
+<body>
+<h1>🗓 年間天体アスペクト分析</h1>
+<div class="sub">指定した年のトランジット同士（T-T）のエグザクトアスペクト・イングレス・留・日食月食を一括抽出（時刻は日本時間）</div>
+
+<div class="panel">
+  <div class="row">
+    <span class="label">年</span>
+    <input type="number" id="yearInput" value="2027" min="1900" max="2100" inputmode="numeric">
+    <button id="computeBtn">計算する</button>
+    <span id="status"></span>
+  </div>
+  <div class="row"><span class="label">天体</span><span id="planetChips"></span>
+    <button class="sub2" data-all="planet" data-on="1">全部入れる</button>
+    <button class="sub2" data-all="planet" data-on="0">全部外す</button></div>
+  <div class="row"><span class="label">アスペクト</span><span id="aspectChips"></span></div>
+  <div class="row"><span class="label">その他</span><span id="eventChips"></span></div>
+  <div class="legend">
+    色分け：<span class="asp-conj">☌ 合</span>／<span class="asp-hard">□ 四角・☍ 衝（ハード）</span>／<span class="asp-soft">⚹ 六合・△ 三合（ソフト）</span>／<span class="eclipse">日食・月食</span><br>
+    背景の濃さ＝<b>アスペクト集中期</b>（前後7日間＝14日窓にアスペクトが5件以上ある期間。件数が多いほど濃くなります）
+  </div>
+</div>
+
+<div class="panel">
+  <div class="row">
+    <button id="viewChrono" class="active">時系列表示</button>
+    <button id="viewByPlanet" class="sub2">天体別表示</button>
+    <button id="copyTsv" class="sub2">📋 TSVコピー（スプレッドシート貼付用）</button>
+    <span id="copyStatus" style="font-size:13px"></span>
+  </div>
+  <div id="result"></div>
+  <textarea id="tsvFallback" readonly></textarea>
+  <div class="note">※ 天体位置は近似計算（太陽・月 約0.1°、内惑星 約0.5°、外惑星 約1°以内の目安）です。日食・月食は新月・満月と月の交点（ノード）の距離から判定した目安で、部分食・半影食を含みます。日本で見えるかどうかは別途ご確認ください。</div>
+</div>
+
+<script>
+"use strict";
+// === CALC START (reused from LineUranai-prototype) ===
+// Pure calculation functions (no DOM). Extracted for Node tests.
+const RAD = Math.PI / 180;
+const norm360 = x => ((x % 360) + 360) % 360;
+const angDiff = (a, b) => { let d = Math.abs(norm360(a) - norm360(b)); return d > 180 ? 360 - d : d; };
+
+function julianDay(year, month, day, hourUT) {
+  // Gregorian calendar -> Julian Day (astronomical, day starts at noon UT)
+  let y = year, m = month;
+  if (m <= 2) { y -= 1; m += 12; }
+  const A = Math.floor(y / 100);
+  const B = 2 - A + Math.floor(A / 4);
+  const jdn = Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + day + B - 1524.5;
+  return jdn + hourUT / 24;
+}
+
+// Keplerian elements (JPL approximate table, valid ~1800-2050):
+// [a(AU), e, I(deg), L(deg), long.peri(deg), long.node(deg), rates per Julian century...]
+const ELEMENTS = {
+  Mercury: [0.38709927,0.20563593,7.00497902,252.25032350,77.45779628,48.33076593, 0.00000037,0.00001906,-0.00594749,149472.67411175,0.16047689,-0.12534081],
+  Venus:   [0.72333566,0.00677672,3.39467605,181.97909950,131.60246718,76.67984255, 0.00000390,-0.00004107,-0.00078890,58517.81538729,0.00268329,-0.27769418],
+  Earth:   [1.00000261,0.01671123,-0.00001531,100.46457166,102.93768193,0.0,        0.00000562,-0.00004392,-0.01294668,35999.37244981,0.32327364,0.0],
+  Mars:    [1.52371034,0.09339410,1.84969142,-4.55343205,-23.94362959,49.55953891, 0.00001847,0.00007882,-0.00813131,19140.30268499,0.44441088,-0.29257343],
+  Jupiter: [5.20288700,0.04838624,1.30439695,34.39644051,14.72847983,100.47390909, -0.00011607,-0.00013253,-0.00183714,3034.74612775,0.21252668,0.20469106],
+  Saturn:  [9.53667594,0.05386179,2.48599187,49.95424423,92.59887831,113.66242448, -0.00125060,-0.00050991,0.00193609,1222.49362201,-0.41897216,-0.28867794],
+  Uranus:  [19.18916464,0.04725744,0.77263783,313.23810451,170.95427630,74.01692503,-0.00196176,-0.00004397,-0.00242939,428.48202785,0.40805281,0.04240589],
+  Neptune: [30.06992276,0.00859048,1.77004347,-55.12002969,44.96476227,131.78422574, 0.00026291,0.00005105,0.00035372,218.45945325,-0.32241464,-0.00508664],
+  Pluto:   [39.48211675,0.24882730,17.14001206,238.92903833,224.06891629,110.30393684,-0.00031596,0.00005170,0.00004818,145.20780515,-0.04062942,-0.01183482]
+};
+
+function helioXYZ(name, T) {
+  const el = ELEMENTS[name];
+  const a = el[0] + el[6] * T, e = el[1] + el[7] * T;
+  const I = (el[2] + el[8] * T) * RAD;
+  const L = norm360(el[3] + el[9] * T);
+  const peri = el[4] + el[10] * T;
+  const node = (el[5] + el[11] * T) * RAD;
+  const argPeri = (peri - el[5] - el[11] * T) * RAD;
+  const M = norm360(L - peri) * RAD;
+  // Solve Kepler's equation
+  let E = M + e * Math.sin(M);
+  for (let i = 0; i < 12; i++) {
+    const dE = (M - (E - e * Math.sin(E))) / (1 - e * Math.cos(E));
+    E += dE;
+    if (Math.abs(dE) < 1e-9) break;
+  }
+  const xp = a * (Math.cos(E) - e);
+  const yp = a * Math.sqrt(1 - e * e) * Math.sin(E);
+  const cw = Math.cos(argPeri), sw = Math.sin(argPeri);
+  const cO = Math.cos(node), sO = Math.sin(node);
+  const ci = Math.cos(I), si = Math.sin(I);
+  return {
+    x: (cw * cO - sw * sO * ci) * xp + (-sw * cO - cw * sO * ci) * yp,
+    y: (cw * sO + sw * cO * ci) * xp + (-sw * sO + cw * cO * ci) * yp,
+    z: (sw * si) * xp + (cw * si) * yp
+  };
+}
+
+function moonLongitude(T) {
+  // Truncated Meeus series (main periodic terms)
+  const Lp = 218.3164477 + 481267.88123421 * T;
+  const D  = (297.8501921 + 445267.1114034 * T) * RAD;
+  const M  = (357.5291092 + 35900.0502909 * T) * RAD;
+  const Mp = (134.9633964 + 477198.8675055 * T) * RAD;
+  const F  = (93.2720950 + 483202.0175233 * T) * RAD;
+  let lon = Lp
+    + 6.289 * Math.sin(Mp)
+    + 1.274 * Math.sin(2 * D - Mp)
+    + 0.658 * Math.sin(2 * D)
+    + 0.214 * Math.sin(2 * Mp)
+    - 0.186 * Math.sin(M)
+    - 0.114 * Math.sin(2 * F)
+    + 0.059 * Math.sin(2 * D - 2 * Mp)
+    + 0.057 * Math.sin(2 * D - M - Mp)
+    + 0.053 * Math.sin(2 * D + Mp)
+    + 0.046 * Math.sin(2 * D - M)
+    - 0.041 * Math.sin(M - Mp)
+    - 0.035 * Math.sin(D)
+    - 0.031 * Math.sin(M + Mp)
+    + 0.015 * Math.sin(2 * F - 2 * Mp)
+    + 0.011 * Math.sin(4 * D - Mp);
+  return norm360(lon);
+}
+
+const PLANETS = [
+  ["太陽", "Sun"], ["月", "Moon"], ["水星", "Mercury"], ["金星", "Venus"],
+  ["火星", "Mars"], ["木星", "Jupiter"], ["土星", "Saturn"],
+  ["天王星", "Uranus"], ["海王星", "Neptune"], ["冥王星", "Pluto"]
+];
+
+function planetLongitudes(jd) {
+  const T = (jd - 2451545.0) / 36525;
+  const earth = helioXYZ("Earth", T);
+  // Orbital elements are referred to J2000 equinox; add precession to get
+  // tropical longitude of date. (Moon series is already of-date.)
+  const precession = 1.396971 * T + 0.0003086 * T * T;
+  const out = {};
+  out["太陽"] = norm360(Math.atan2(-earth.y, -earth.x) / RAD + precession);
+  out["月"] = moonLongitude(T);
+  for (const [jp, en] of PLANETS.slice(2)) {
+    const p = helioXYZ(en, T);
+    out[jp] = norm360(Math.atan2(p.y - earth.y, p.x - earth.x) / RAD + precession);
+  }
+  return out;
+}
+
+const SIGNS = ["おひつじ座","おうし座","ふたご座","かに座","しし座","おとめ座",
+               "てんびん座","さそり座","いて座","やぎ座","みずがめ座","うお座"];
+const RULERS = ["火星","金星","水星","月","太陽","水星","金星","冥王星","木星","土星","天王星","海王星"];
+const signIndex = lon => Math.floor(norm360(lon) / 30);
+const signDeg = lon => norm360(lon) % 30;
+
+const ASPECTS = [
+  { name: "合", symbol: "☌", angle: 0 },
+  { name: "六合", symbol: "⚹", angle: 60 },
+  { name: "四角", symbol: "□", angle: 90 },
+  { name: "三合", symbol: "△", angle: 120 },
+  { name: "衝", symbol: "☍", angle: 180 }
+];
+const PLANET_GLYPHS = { "太陽":"☉","月":"☽","水星":"☿","金星":"♀","火星":"♂",
+  "木星":"♃","土星":"♄","天王星":"♅","海王星":"♆","冥王星":"♇" };
+// ---- Transit calendar (exact-aspect finder) ----
+const signedDiff180 = x => ((x + 180) % 360 + 360) % 360 - 180;
+
+function transitLongitude(name, jd) {
+  const T = (jd - 2451545.0) / 36525;
+  if (name === "月") return moonLongitude(T);
+  const earth = helioXYZ("Earth", T);
+  const precession = 1.396971 * T + 0.0003086 * T * T;
+  if (name === "太陽") return norm360(Math.atan2(-earth.y, -earth.x) / RAD + precession);
+  const en = PLANETS.find(([jp]) => jp === name)[1];
+  const p = helioXYZ(en, T);
+  return norm360(Math.atan2(p.y - earth.y, p.x - earth.x) / RAD + precession);
+}
+
+// Coarse scan step per transit planet (hours). Fast movers get finer grids so
+// no exact hit (including retrograde re-hits) falls between samples.
+const TRANSIT_STEP_HOURS = {
+  "月": 2, "太陽": 6, "水星": 6, "金星": 6, "火星": 12,
+  "木星": 24, "土星": 24, "天王星": 24, "海王星": 24, "冥王星": 24
+};
+
+function bisectRoot(f, lo, hi, flo) {
+  for (let i = 0; i < 45; i++) {
+    const mid = (lo + hi) / 2;
+    const fm = f(mid);
+    if (fm === 0) return mid;
+    if ((flo < 0) === (fm < 0)) { lo = mid; flo = fm; } else { hi = mid; }
+  }
+  return (lo + hi) / 2;
+}
+
+// Roots of signedDiff180(lon(t) - target) in [startJD, endJD), using cached
+// samples for the coarse scan and bisection for refinement.
+function longitudeCrossings(name, target, startJD, endJD, samples) {
+  const f = jd => signedDiff180(transitLongitude(name, jd) - target);
+  const roots = [];
+  for (let i = 0; i < samples.times.length - 1; i++) {
+    const t0 = samples.times[i], t1 = samples.times[i + 1];
+    const f0 = signedDiff180(samples.lons[i] - target);
+    const f1 = signedDiff180(samples.lons[i + 1] - target);
+    if (f0 === 0 && i === 0) roots.push(t0);
+    if (f1 === 0) {
+      if (t1 < endJD) roots.push(t1);
+    } else if (f0 !== 0 && (f0 < 0) !== (f1 < 0) && Math.abs(f1 - f0) < 180) {
+      roots.push(bisectRoot(f, t0, t1, f0));
+    }
+  }
+  return roots;
+}
+
+function sampleLongitudes(name, startJD, endJD) {
+  const step = (TRANSIT_STEP_HOURS[name] || 24) / 24;
+  const times = [], lons = [];
+  const n = Math.ceil((endJD - startJD) / step);
+  for (let i = 0; i <= n; i++) {
+    const t = Math.min(startJD + i * step, endJD);
+    times.push(t);
+    lons.push(transitLongitude(name, t));
+  }
+  return { times, lons };
+}
+
+function planetSpeed(name, jd) {
+  // deg/day, central difference
+  const h = 0.2;
+  return signedDiff180(transitLongitude(name, jd + h) - transitLongitude(name, jd - h)) / (2 * h);
+}
+
+function findStations(name, startJD, endJD) {
+  if (name === "太陽" || name === "月") return [];
+  const step = (name === "水星" || name === "金星" || name === "火星") ? 0.5 : 1;
+  const out = [];
+  let t0 = startJD, s0 = planetSpeed(name, t0);
+  const n = Math.ceil((endJD - startJD) / step);
+  for (let i = 1; i <= n; i++) {
+    const t1 = Math.min(startJD + i * step, endJD);
+    const s1 = planetSpeed(name, t1);
+    if (s1 === 0 && t1 < endJD) {
+      out.push(t1);
+    } else if (s0 !== 0 && (s0 < 0) !== (s1 < 0)) {
+      out.push(bisectRoot(jd => planetSpeed(name, jd), t0, t1, s0));
+    }
+    t0 = t1; s0 = s1;
+  }
+  return out;
+}
+
+// natalPoints: [{name, lon, house}], cusps: 1-indexed array.
+// options: {transitPlanets:[names], angles:[deg], houses:[1..12],
+//           showHouseIngress, showSignIngress, showStations, showPhases}
+// Returns events sorted by jd: {jd, type, transit, natal, aspect, house, sign, lon}
+function findTransitEvents(natalPoints, cusps, year, month, options) {
+  const startJD = julianDay(year, month, 1, -9); // 00:00 JST
+  const endJD = month === 12 ? julianDay(year + 1, 1, 1, -9) : julianDay(year, month + 1, 1, -9);
+  const houseSet = new Set(options.houses);
+  const events = [];
+
+  for (const name of options.transitPlanets) {
+    const samples = sampleLongitudes(name, startJD, endJD);
+
+    // Exact aspects to natal points
+    for (const np of natalPoints) {
+      if (!houseSet.has(np.house)) continue;
+      for (const angle of options.angles) {
+        const asp = ASPECTS.find(a => a.angle === angle);
+        const targets = (angle === 0 || angle === 180)
+          ? [norm360(np.lon + angle)]
+          : [norm360(np.lon + angle), norm360(np.lon - angle)];
+        for (const target of targets) {
+          for (const jd of longitudeCrossings(name, target, startJD, endJD, samples)) {
+            events.push({ jd, type: "aspect", transit: name, natal: np.name,
+                          aspect: asp, house: np.house, lon: transitLongitude(name, jd) });
+          }
+        }
+      }
+    }
+
+    // Sign ingress
+    if (options.showSignIngress) {
+      for (let s = 0; s < 12; s++) {
+        for (const jd of longitudeCrossings(name, s * 30, startJD, endJD, samples)) {
+          const dir = planetSpeed(name, jd) >= 0 ? 1 : -1;
+          const entered = ((s + (dir > 0 ? 0 : -1)) % 12 + 12) % 12;
+          events.push({ jd, type: "signIngress", transit: name, sign: entered,
+                        lon: transitLongitude(name, jd) });
+        }
+      }
+    }
+
+    // House ingress (crossing a natal cusp; entered house depends on direction)
+    if (options.showHouseIngress) {
+      for (let h = 1; h <= 12; h++) {
+        for (const jd of longitudeCrossings(name, cusps[h], startJD, endJD, samples)) {
+          const dir = planetSpeed(name, jd) >= 0 ? 1 : -1;
+          const entered = dir > 0 ? h : (h === 1 ? 12 : h - 1);
+          if (!houseSet.has(entered)) continue;
+          events.push({ jd, type: "houseIngress", transit: name, house: entered,
+                        lon: transitLongitude(name, jd) });
+        }
+      }
+    }
+
+    // Stations
+    if (options.showStations) {
+      for (const jd of findStations(name, startJD, endJD)) {
+        const before = planetSpeed(name, jd - 0.5);
+        events.push({ jd, type: before >= 0 ? "stationRetro" : "stationDirect",
+                      transit: name, lon: transitLongitude(name, jd) });
+      }
+    }
+  }
+
+  // New / full moon (always, regardless of Moon checkbox; ~2 per month)
+  if (options.showPhases) {
+    const step = 0.25;
+    const elong = jd => signedDiff180(transitLongitude("月", jd) - transitLongitude("太陽", jd));
+    for (const [type, target] of [["newMoon", 0], ["fullMoon", 180]]) {
+      const f = jd => signedDiff180(elong(jd) - target);
+      let t0 = startJD, f0 = f(t0);
+      const n = Math.ceil((endJD - startJD) / step);
+      for (let i = 1; i <= n; i++) {
+        const t1 = Math.min(startJD + i * step, endJD);
+        const f1 = f(t1);
+        let root = null;
+        if (f1 === 0 && t1 < endJD) root = t1;
+        else if (f0 !== 0 && (f0 < 0) !== (f1 < 0) && Math.abs(f1 - f0) < 180)
+          root = bisectRoot(f, t0, t1, f0);
+        if (root !== null)
+          events.push({ jd: root, type, transit: "月", lon: transitLongitude("月", root) });
+        t0 = t1; f0 = f1;
+      }
+    }
+  }
+
+  events.sort((a, b) => a.jd - b.jd);
+  // De-duplicate near-identical events (grid-boundary double counts)
+  const deduped = [];
+  for (const e of events) {
+    const key = [e.type, e.transit, e.natal || "", e.aspect ? e.aspect.angle : "",
+                 e.house || "", e.sign ?? ""].join("|");
+    const prev = deduped[deduped.length - 1];
+    if (prev && prev._key === key && e.jd - prev.jd < 0.003) continue;
+    e._key = key;
+    deduped.push(e);
+  }
+  for (const e of deduped) delete e._key;
+  return deduped;
+}
+
+function jdToJst(jd) {
+  const d = new Date((jd - 2440587.5) * 86400000 + 9 * 3600000);
+  return {
+    year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate(),
+    hour: d.getUTCHours(), minute: d.getUTCMinutes(), weekday: d.getUTCDay()
+  };
+}
+// === CALC END ===
+
+// ---- Annual T-T aspect analysis ----
+const ASPECT_CLASS = {0:"asp-conj",60:"asp-soft",90:"asp-hard",120:"asp-soft",180:"asp-hard"};
+const ASPECT_KIND = {0:"合",60:"ソフト",90:"ハード",120:"ソフト",180:"ハード"};
+
+function moonNodeLongitude(jd){
+  const T=(jd-2451545.0)/36525;
+  // Mean longitude of ascending node (Meeus)
+  return norm360(125.04452 - 1934.136261*T + 0.0020708*T*T + T*T*T/450000);
+}
+
+function findAnnualEvents(year, opts){
+  const startJD=julianDay(year,1,1,-9), endJD=julianDay(year+1,1,1,-9);
+  const events=[];
+  const planets=opts.planets;
+
+  // --- T-T exact aspects: uniform grid based on fastest selected planet ---
+  if(planets.length>=2 && opts.angles.length){
+    const stepH=Math.min(...planets.map(p=>TRANSIT_STEP_HOURS[p]||24));
+    const step=stepH/24, n=Math.ceil((endJD-startJD)/step);
+    const times=[], lons={};
+    planets.forEach(p=>lons[p]=[]);
+    for(let i=0;i<=n;i++){
+      const t=Math.min(startJD+i*step,endJD); times.push(t);
+      const all=planetLongitudes(t);
+      planets.forEach(p=>lons[p].push(all[p]));
+    }
+    for(let i=0;i<planets.length;i++) for(let j=i+1;j<planets.length;j++){
+      const A=planets[i], B=planets[j];
+      const sepAt=jd=>signedDiff180(transitLongitude(A,jd)-transitLongitude(B,jd));
+      for(const angle of opts.angles){
+        const targets=(angle===0||angle===180)?[angle]:[angle,-angle];
+        for(const target of targets){
+          const f=jd=>signedDiff180(sepAt(jd)-target);
+          for(let k=0;k<times.length-1;k++){
+            const f0=signedDiff180(signedDiff180(lons[A][k]-lons[B][k])-target);
+            const f1=signedDiff180(signedDiff180(lons[A][k+1]-lons[B][k+1])-target);
+            let root=null;
+            if(f1===0 && times[k+1]<endJD) root=times[k+1];
+            else if(f0!==0 && (f0<0)!==(f1<0) && Math.abs(f1-f0)<180)
+              root=bisectRoot(f,times[k],times[k+1],f0);
+            if(root!==null) events.push({jd:root,type:"aspect",a:A,b:B,angle,
+              lonA:transitLongitude(A,root),lonB:transitLongitude(B,root)});
+          }
+        }
+      }
+    }
+  }
+
+  // --- Ingress / stations per selected planet ---
+  for(const name of planets){
+    if(opts.ingress){
+      const samples=sampleLongitudes(name,startJD,endJD);
+      for(let s=0;s<12;s++){
+        for(const jd of longitudeCrossings(name,s*30,startJD,endJD,samples)){
+          const dir=planetSpeed(name,jd)>=0?1:-1;
+          const entered=((s+(dir>0?0:-1))%12+12)%12;
+          events.push({jd,type:"ingress",a:name,sign:entered,retro:dir<0,lonA:transitLongitude(name,jd)});
+        }
+      }
+    }
+    if(opts.stations){
+      for(const jd of findStations(name,startJD,endJD)){
+        const before=planetSpeed(name,jd-0.5);
+        events.push({jd,type:before>=0?"stationRetro":"stationDirect",a:name,lonA:transitLongitude(name,jd)});
+      }
+    }
+  }
+
+  // --- Eclipses: syzygy near lunar node ---
+  if(opts.eclipses){
+    const elong=jd=>signedDiff180(transitLongitude("月",jd)-transitLongitude("太陽",jd));
+    for(const [type,target,limit] of [["solarEclipse",0,18.5],["lunarEclipse",180,14.5]]){
+      const f=jd=>signedDiff180(elong(jd)-target);
+      const step=0.25, n=Math.ceil((endJD-startJD)/step);
+      let t0=startJD,f0=f(t0);
+      for(let i=1;i<=n;i++){
+        const t1=Math.min(startJD+i*step,endJD), f1=f(t1);
+        let root=null;
+        if(f1===0&&t1<endJD) root=t1;
+        else if(f0!==0&&(f0<0)!==(f1<0)&&Math.abs(f1-f0)<180) root=bisectRoot(f,t0,t1,f0);
+        if(root!==null){
+          const sunLon=transitLongitude("太陽",root);
+          const node=moonNodeLongitude(root);
+          const nodeDist=Math.min(angDiff(sunLon,node),angDiff(sunLon,node+180));
+          if(nodeDist<=limit) events.push({jd:root,type,a:"太陽",b:"月",
+            lonA:sunLon,lonB:transitLongitude("月",root),nodeDist});
+        }
+        t0=t1;f0=f1;
+      }
+    }
+  }
+
+  events.sort((x,y)=>x.jd-y.jd);
+  // dedupe grid-boundary doubles
+  const out=[];
+  for(const e of events){
+    const key=[e.type,e.a,e.b||"",e.angle??"",e.sign??""].join("|");
+    const prev=out[out.length-1];
+    if(prev&&prev._k===key&&e.jd-prev.jd<0.003) continue;
+    e._k=key; out.push(e);
+  }
+  out.forEach(e=>delete e._k);
+
+  // concentration: aspects within ±7 days
+  const aspJds=out.filter(e=>e.type==="aspect").map(e=>e.jd);
+  let lo=0,hi=0;
+  for(const e of out){
+    while(lo<aspJds.length&&aspJds[lo]<e.jd-7) lo++;
+    if(hi<lo) hi=lo;
+    while(hi<aspJds.length&&aspJds[hi]<=e.jd+7) hi++;
+    e.concentration=hi-lo;
+  }
+  return out;
+}
+
+function signDegText(lon){ return SIGNS[signIndex(lon)]+" "+signDeg(lon).toFixed(1)+"°"; }
+function planetText(name){ return name+(PLANET_GLYPHS[name]||""); }
+function eventText(e){
+  switch(e.type){
+    case "aspect": {
+      const asp=ASPECTS.find(a=>a.angle===e.angle);
+      return planetText(e.a)+" "+asp.symbol+" "+planetText(e.b)+"　"+signDegText(e.lonA)+" / "+signDegText(e.lonB);
+    }
+    case "ingress": return planetText(e.a)+"が"+SIGNS[e.sign]+"へ"+(e.retro?"（逆行）":"");
+    case "stationRetro": return planetText(e.a)+" 逆行開始（"+signDegText(e.lonA)+"）";
+    case "stationDirect": return planetText(e.a)+" 順行再開（"+signDegText(e.lonA)+"）";
+    case "solarEclipse": return "🌑 日食（"+signDegText(e.lonA)+"）";
+    case "lunarEclipse": return "🌕 月食（"+signDegText(e.lonB)+"）";
+  }
+  return "";
+}
+function eventKind(e){
+  switch(e.type){
+    case "aspect": { const asp=ASPECTS.find(a=>a.angle===e.angle); return asp.name+"（"+ASPECT_KIND[e.angle]+"）"; }
+    case "ingress": return "イングレス";
+    case "stationRetro": return "逆行開始";
+    case "stationDirect": return "順行再開";
+    case "solarEclipse": return "日食";
+    case "lunarEclipse": return "月食";
+  }
+  return "";
+}
+function groupKey(e){
+  if(e.type==="aspect") return planetText(e.a)+" × "+planetText(e.b);
+  if(e.type==="solarEclipse"||e.type==="lunarEclipse") return "日食・月食";
+  return planetText(e.a);
+}
+function pad2(n){ return String(n).padStart(2,"0"); }
+function dateText(j){ return j.year+"/"+pad2(j.month)+"/"+pad2(j.day); }
+const WEEKDAYS=["日","月","火","水","木","金","土"];
+
+function buildTsv(events, view){
+  const lines=[["日付","曜日","時刻","種別","内容","集中度(前後7日のアスペクト数)"].join("\t")];
+  let rows=events;
+  if(view==="byPlanet"){
+    rows=[...events].sort((x,y)=>groupKey(x).localeCompare(groupKey(y),"ja")||x.jd-y.jd);
+  }
+  for(const e of rows){
+    const j=jdToJst(e.jd);
+    lines.push([dateText(j),WEEKDAYS[j.weekday],pad2(j.hour)+":"+pad2(j.minute),
+      eventKind(e),eventText(e).replace(/\t/g," "),e.concentration].join("\t"));
+  }
+  return lines.join("\n");
+}
+
+// ---- UI ----
+let currentEvents=[], currentView="chrono";
+function makeChips(containerId, items){
+  const c=document.getElementById(containerId);
+  items.forEach(it=>{
+    const lab=document.createElement("label"); lab.className="chip";
+    const cb=document.createElement("input"); cb.type="checkbox"; cb.value=it.value; cb.checked=it.checked;
+    cb.dataset.group=containerId;
+    lab.appendChild(cb); lab.appendChild(document.createTextNode(it.label));
+    c.appendChild(lab);
+  });
+}
+makeChips("planetChips", PLANETS.map(([name])=>({value:name,label:planetText(name),checked:name!=="月"})));
+makeChips("aspectChips", ASPECTS.map(a=>({value:String(a.angle),label:a.symbol+" "+a.name+" "+a.angle+"°",checked:true})));
+makeChips("eventChips", [
+  {value:"ingress",label:"イングレス",checked:true},
+  {value:"stations",label:"逆行・順行（留）",checked:true},
+  {value:"eclipses",label:"日食・月食",checked:true}
+]);
+document.querySelectorAll("[data-all]").forEach(btn=>{
+  btn.addEventListener("click",()=>{
+    document.querySelectorAll('#planetChips input[type=checkbox]').forEach(cb=>cb.checked=btn.dataset.on==="1");
+    compute();
+  });
+});
+function checkedValues(id){
+  return [...document.querySelectorAll("#"+id+" input[type=checkbox]:checked")].map(cb=>cb.value);
+}
+function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+function rowHtml(e){
+  const j=jdToJst(e.jd);
+  const wk=j.weekday===6?" sat":j.weekday===0?" sun":"";
+  const conc=e.concentration>=5;
+  const alpha=conc?Math.min(0.45,0.12+(e.concentration-5)*0.05):0;
+  const style=conc?' style="background:rgba(255,140,60,'+alpha.toFixed(2)+')"':"";
+  let text=esc(eventText(e));
+  if(e.type==="aspect"){
+    const asp=ASPECTS.find(a=>a.angle===e.angle);
+    text=text.replace(asp.symbol,'<span class="'+ASPECT_CLASS[e.angle]+'">'+asp.symbol+"</span>");
+  }
+  if(e.type==="solarEclipse"||e.type==="lunarEclipse") text='<span class="eclipse">'+text+"</span>";
+  return "<tr"+style+'><td class="tcDate'+wk+'">'+dateText(j)+"（"+WEEKDAYS[j.weekday]+'）</td>'+
+    '<td class="tcTime">'+pad2(j.hour)+":"+pad2(j.minute)+"</td><td>"+text+"</td></tr>";
+}
+function render(){
+  const el=document.getElementById("result");
+  if(!currentEvents.length){ el.innerHTML="<p>該当するイベントがありません。</p>"; return; }
+  let html='<table class="tcTable"><thead><tr><th>日付</th><th>時刻</th><th>内容</th></tr></thead><tbody>';
+  if(currentView==="chrono"){
+    html+=currentEvents.map(rowHtml).join("");
+  }else{
+    const groups=new Map();
+    for(const e of currentEvents){
+      const k=groupKey(e);
+      if(!groups.has(k)) groups.set(k,[]);
+      groups.get(k).push(e);
+    }
+    for(const [k,items] of groups){
+      html+='<tr class="groupHead"><td colspan="3">'+esc(k)+"（"+items.length+"件）</td></tr>";
+      html+=items.map(rowHtml).join("");
+    }
+  }
+  html+="</tbody></table>";
+  el.innerHTML=html;
+}
+function compute(){
+  const year=parseInt(document.getElementById("yearInput").value,10);
+  const status=document.getElementById("status");
+  if(!year||year<1900||year>2100){ status.textContent="年は1900〜2100で入力してね"; return; }
+  const ev=checkedValues("eventChips");
+  const opts={
+    planets:checkedValues("planetChips"),
+    angles:checkedValues("aspectChips").map(Number),
+    ingress:ev.includes("ingress"), stations:ev.includes("stations"), eclipses:ev.includes("eclipses")
+  };
+  status.textContent="計算中…";
+  setTimeout(()=>{
+    const t0=performance.now();
+    currentEvents=findAnnualEvents(year,opts);
+    render();
+    status.textContent=year+"年："+currentEvents.length+"件（"+Math.round(performance.now()-t0)+"ms）";
+  },10);
+}
+document.getElementById("computeBtn").addEventListener("click",compute);
+document.querySelectorAll("#planetChips input,#aspectChips input,#eventChips input")
+  .forEach(cb=>cb.addEventListener("change",compute));
+document.getElementById("viewChrono").addEventListener("click",()=>{
+  currentView="chrono";
+  document.getElementById("viewChrono").className="active";
+  document.getElementById("viewByPlanet").className="sub2";
+  render();
+});
+document.getElementById("viewByPlanet").addEventListener("click",()=>{
+  currentView="byPlanet";
+  document.getElementById("viewByPlanet").className="active";
+  document.getElementById("viewChrono").className="sub2";
+  render();
+});
+document.getElementById("copyTsv").addEventListener("click",async()=>{
+  const tsv=buildTsv(currentEvents,currentView);
+  const st=document.getElementById("copyStatus");
+  try{
+    await navigator.clipboard.writeText(tsv);
+    st.textContent="コピーしたよ🐣 スプレッドシートに貼り付けてね";
+  }catch(err){
+    const ta=document.getElementById("tsvFallback");
+    ta.style.display="block"; ta.value=tsv; ta.select();
+    st.textContent="下の欄を全選択してコピーしてね";
+  }
+});
+compute();
+</script>
+</body>
+</html>
