@@ -218,6 +218,7 @@
   <p>今日の一枚を引いてみてね</p>
 
   <button onclick="drawCard()">カードを引く</button>
+  <button onclick="drawKamigamiOnly()">⛩ 守護神だけ引く（DM用）</button>
 
 <div id="result"></div>
 <div id="runeResult"></div>
@@ -1345,8 +1346,10 @@ function drawEki() {
   return `${eki.honka?.name}→${eki.shika?.name}`;
 }
 
+let lastKamigami = null;
 function drawKamigami() {
   const kamigami = kamigamis[Math.floor(Math.random() * kamigamis.length)];
+  lastKamigami = kamigami;
   document.getElementById("kamigamiResult").innerHTML = `
     <div class="card">
       <img src="${kamigami.image}" width="250">
@@ -1355,10 +1358,30 @@ function drawKamigami() {
         <h2>${kamigami.number} ${kamigami.emoji} ${kamigami.name}</h2>
         <p><strong>${kamigami.keyword}</strong></p>
         <p>${kamigami.message}</p>
+        <p><button class="small" type="button" onclick="copyKamigamiDm(this)">DM文をコピー</button></p>
       </div>
     </div>`;
   return kamigami.name;
 }
+window.drawKamigamiOnly = function () { drawKamigami(); };
+window.copyKamigamiDm = async function (btn) {
+  if (!lastKamigami) return;
+  const message = lastKamigami.message.replace(/<br\s*\/?>/gi, "\n");
+  const text = `今あなたを応援している守護神は${lastKamigami.name}です🔮\n${message}\n\nもっと詳しい診断をご希望の方は、LINE占いへどうぞ🐣\nhttps://liff.line.me/1478998113-el5Mx0jN/experts/6178`;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    ta.remove();
+  }
+  const orig = btn.textContent;
+  btn.textContent = "コピーしたよ🐣";
+  setTimeout(() => { btn.textContent = orig; }, 1500);
+};
 
 // ---- Chart calculation UI ----
 function readPerson(suffix, label) {
