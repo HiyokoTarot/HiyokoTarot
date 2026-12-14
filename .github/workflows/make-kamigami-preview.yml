@@ -1,0 +1,52 @@
+name: Make kamigami preview images
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/make-kamigami-preview.yml"
+      - "kamigami/[0-9][0-9]*.png"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: make-kamigami-preview
+  cancel-in-progress: false
+
+jobs:
+  make-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate preview JPGs
+        run: |
+          set -euo pipefail
+          mkdir -p kamigami/preview
+          if command -v magick >/dev/null 2>&1; then CONVERT=magick; else CONVERT=convert; fi
+          count=0
+          for src in kamigami/[0-9][0-9]*.png; do
+            base="$(basename "$src" .png)"
+            "$CONVERT" "$src" -resize 533x -quality 82 "kamigami/preview/${base}.jpg"
+            count=$((count + 1))
+          done
+          echo "generated: $count"
+          test "$count" -eq 31
+          for img in kamigami/preview/*.jpg; do
+            size=$(stat -c%s "$img")
+            echo "$img $size"
+            test "$size" -lt 1048576
+          done
+      - name: Commit preview images
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add kamigami/preview
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "kamigami: LINE用プレビュー画像31枚を生成"
+            git push
+          fi
