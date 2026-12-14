@@ -572,9 +572,17 @@ const NUMEROLOGY_KEYWORDS = {
   33: "愛と奉仕"
 };
 const NUMEROLOGY_MEMOS = {
-  2: "まずは気持ちを受け止めてあげる。",
+  1: "結果+今できること",
+  2: "まずは気持ちを受け止める",
   3: "ちょっと感情を乗せて、楽しく！",
+  4: "現在→彼の気持ち→今後",
+  5: "今どうなのか+この先どうなるの!?",
   6: "まずは「好き」という気持ちを否定しない。",
+  7: "理由や背景が見えると、「なるほど！そういうことか！」",
+  8: "気持ち＋現実的なアドバイス",
+  9: "でも最後は、「私はどうしたい？」",
+  11: "「なんとなく感じていること」「直感」「心の動き」など、感覚の部分にも寄り添う",
+  22: "「可能性はありますが、そこに向かうには○○がポイントです」",
   33: "まずは感情をまるごと受け止める。"
 };
 function digitSum(n) {
@@ -1441,9 +1449,9 @@ function personHtml(label, p, c) {
     <h4>天体（10天体）</h4>
     <table><tr><th>天体</th><th>サイン・度数</th><th>ハウス</th></tr>${planetRows}</table>
     <h4>アスペクト（メジャー5種・オーブ1°以内）</h4>
+    <ul class="compact">${aspectItems}</ul>
     <h4>ハウスと支配星</h4>
-    <table><tr><th>ハウス</th><th>カスプ</th><th>支配星の所在</th></tr>${houseRows.join("")}</table>
-    <ul class="compact">${aspectItems}</ul>`;
+    <table><tr><th>ハウス</th><th>カスプ</th><th>支配星の所在</th></tr>${houseRows.join("")}</table>`;
 }
 
 const ELEMENT_COLORS = { "木":"#7fb069", "火":"#e0653a", "土":"#c8a96e", "金":"#b8a24a", "水":"#3a7ca5" };
