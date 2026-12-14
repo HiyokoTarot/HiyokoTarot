@@ -1526,6 +1526,7 @@ function summaryText(label, p, c) {
     label,
     `数秘：${num.number}${num.memo ? ` ${num.memo}` : ""}`,
     `本命星：${STAR_NAMES[mei.honmei]}${boundaryNote}／月命星：${STAR_NAMES[mei.getsumei]}${boundaryNote}`,
+    `日柱：${STEMS[mei.dayPillar.stem]}${BRANCHES[mei.dayPillar.branch]}`,
     `五行バランス：${balanceText}`,
     "天体（10天体）",
     ...c.planetList.map(pl => `${pl.name} ${fmtLon(pl.lon)} ${pl.house}ハウス`),
