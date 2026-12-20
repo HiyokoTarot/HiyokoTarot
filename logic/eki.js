@@ -89,7 +89,7 @@
 
       { number: 45, name: "☱☷沢地萃（たくちすい）", emoji: "🫧🌱", keyword: "集まる・人気・共同体", lines: [0,0,0,1,1,0], message: "人や情報が集まって盛んになるよ", image: "./eki/45TakuChisui.png" },
 
-      { number: 46, name: "☷☴地風升（ちふうしょう）", emoji: "🌱🍃", keyword: "上昇・成長・積み上げ", lines: [0,1,1,0,0,0], message: "一気にではなく、段階を踏んで上がる時。地道な努力がちゃんと上へつながっています。", image: "./eki/46ChiFusho.png" },
+      { number: 46, name: "☷☴地風升（ちふうしょう）", emoji: "🌱🍃", keyword: "上昇・成長・出世・向上・積み上げ", lines: [0,1,1,0,0,0], message: "段階を踏んで上がる時。地道な努力がちゃんと上へつながっています。", image: "./eki/46ChiFusho.png" },
 
       { number: 47, name: "☱☵沢水困（たくすいこん）", emoji: "🫧💧", keyword: "困窮・疲労・内面の強さ", lines: [0,1,0,1,1,0], message: "力を発揮したくても発揮できない、行き詰って身動きが取れない<br>でも、その中にも希望は残っているよ", image: "./eki/47TakuSuikon.png" },
 
@@ -103,7 +103,7 @@
 
       { number: 52, name: "☶☶艮為山（ごんいざん）", emoji: "⛰️⛰️", keyword: "止まる・静止・境界", lines: [0,0,1,0,0,1], message: "止まることで整う日。進まないのではなく、今は動かないことで自分を守れます。", image: "./eki/52GoniZan.png" },
 
-      { number: 53, name: "☴☶風山漸（ふうざんぜん）", emoji: "🍃⛰️", keyword: "ゆっくり進む・段階・成長", lines: [0,0,1,0,1,1], message: "少しずつ進むのが正解。焦らず段階を踏めば、ちゃんと景色は変わっていきます。", image: "./eki/53FuZanzen.png" },
+      { number: 53, name: "☴☶風山漸（ふうざんぜん）", emoji: "🍃⛰️", keyword: "ゆっくり進む・段階・成熟・良縁・結婚", lines: [0,0,1,0,1,1], message: "少しずつ進むのが正解。時間をかけて未来の基盤を作る時期。", image: "./eki/53FuZanzen.png" },
 
       { number: 54, name: "☳☱雷沢帰妹（らいたくきまい）", emoji: "⚡🫧", keyword: "不安定な関係・順序・焦り", lines: [1,1,0,1,0,0], message: "勢いで合わせすぎると疲れそう。順序や立場をよく見て、焦らず整えて。", image: "./eki/54RaiTakukimai.png" },
 
