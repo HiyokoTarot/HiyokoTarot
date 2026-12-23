@@ -1469,10 +1469,10 @@ function personHtml(label, p, c) {
     <p class="note">${c.chartLabel}</p>
     <div class="wheelWrap">${wheelSvg({ asc: c.cusps[1], cusps: c.cusps, planets: c.planetList, aspects: c.aspects })}</div>
     <p class="note" style="text-align:center">${ASPECT_LEGEND}</p>
-    <h4>天体（10天体）</h4>
-    <table><tr><th>天体</th><th>サイン・度数</th><th>ハウス</th></tr>${planetRows}</table>
     <h4>アスペクト（メジャー5種・オーブ3°以内）</h4>
     <ul class="compact">${aspectItems}</ul>
+    <h4>天体（10天体）</h4>
+    <table><tr><th>天体</th><th>サイン・度数</th><th>ハウス</th></tr>${planetRows}</table>
     <h4>ハウスと支配星</h4>
     <table><tr><th>ハウス</th><th>カスプ</th><th>支配星の所在</th></tr>${houseRows.join("")}</table>`;
 }
@@ -1551,12 +1551,12 @@ function summaryText(label, p, c) {
     `本命星：${STAR_NAMES[mei.honmei]}${boundaryNote}／月命星：${STAR_NAMES[mei.getsumei]}${boundaryNote}`,
     `日柱：${STEMS[mei.dayPillar.stem]}${BRANCHES[mei.dayPillar.branch]}`,
     `五行バランス：${balanceText}`,
-    "天体（10天体）",
-    ...c.planetList.map(pl => `${pl.name} ${fmtLon(pl.lon)} ${pl.house}ハウス`),
     "アスペクト（メジャー5種・オーブ3°以内）",
     ...(c.aspects.length
       ? c.aspects.map(a => `${a.a} ${a.aspect.symbol} ${a.b}（${a.aspect.name}、オーブ ${a.orb.toFixed(2)}°）`)
-      : ["オーブ3°以内のメジャーアスペクトはありません"])
+      : ["オーブ3°以内のメジャーアスペクトはありません"]),
+    "天体（10天体）",
+    ...c.planetList.map(pl => `${pl.name} ${fmtLon(pl.lon)} ${pl.house}ハウス`)
   ];
   return lines.join("\n");
 }
