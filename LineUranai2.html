@@ -451,7 +451,7 @@ function findAspects(listA, listB, sameChart) {
       const sep = angDiff(listA[i].lon, listB[j].lon);
       for (const asp of ASPECTS) {
         const orb = Math.abs(sep - asp.angle);
-        if (orb <= 1.0) out.push({ a: listA[i].name, b: listB[j].name, aspect: asp, orb });
+        if (orb <= 3.0) out.push({ a: listA[i].name, b: listB[j].name, aspect: asp, orb });
       }
     }
   }
@@ -827,7 +827,7 @@ function wheelSvg(opts) {
 }
 const ASPECT_LEGEND = "アスペクト線：<span style=\"color:#d97706\">合</span>・" +
   "<span style=\"color:#c0392b\">衝</span>・<span style=\"color:#e0653a\">四角</span>／" +
-  "<span style=\"color:#2e7d6b\">三合</span>・<span style=\"color:#3a7ca5\">六合</span>（オーブ1°以内）";
+  "<span style=\"color:#2e7d6b\">三合</span>・<span style=\"color:#3a7ca5\">六合</span>（オーブ3°以内）";
 // === WHEEL END ===
 
 // ---- Transit calendar (exact-aspect finder) ----
@@ -1444,7 +1444,7 @@ function personHtml(label, p, c) {
   }
   const aspectItems = c.aspects.length
     ? c.aspects.map(a => `<li>${a.a} ${a.aspect.symbol} ${a.b}（${a.aspect.name}、オーブ ${a.orb.toFixed(2)}°）</li>`).join("")
-    : "<li>オーブ1°以内のメジャーアスペクトはありません</li>";
+    : "<li>オーブ3°以内のメジャーアスペクトはありません</li>";
   const mei = c.mei;
   const boundaryNote = mei.boundary ? "（節入り境界）" : "";
   const hourRow = mei.hourPillar
@@ -1471,7 +1471,7 @@ function personHtml(label, p, c) {
     <p class="note" style="text-align:center">${ASPECT_LEGEND}</p>
     <h4>天体（10天体）</h4>
     <table><tr><th>天体</th><th>サイン・度数</th><th>ハウス</th></tr>${planetRows}</table>
-    <h4>アスペクト（メジャー5種・オーブ1°以内）</h4>
+    <h4>アスペクト（メジャー5種・オーブ3°以内）</h4>
     <ul class="compact">${aspectItems}</ul>
     <h4>ハウスと支配星</h4>
     <table><tr><th>ハウス</th><th>カスプ</th><th>支配星の所在</th></tr>${houseRows.join("")}</table>`;
@@ -1553,10 +1553,10 @@ function summaryText(label, p, c) {
     `五行バランス：${balanceText}`,
     "天体（10天体）",
     ...c.planetList.map(pl => `${pl.name} ${fmtLon(pl.lon)} ${pl.house}ハウス`),
-    "アスペクト（メジャー5種・オーブ1°以内）",
+    "アスペクト（メジャー5種・オーブ3°以内）",
     ...(c.aspects.length
       ? c.aspects.map(a => `${a.a} ${a.aspect.symbol} ${a.b}（${a.aspect.name}、オーブ ${a.orb.toFixed(2)}°）`)
-      : ["オーブ1°以内のメジャーアスペクトはありません"])
+      : ["オーブ3°以内のメジャーアスペクトはありません"])
   ];
   return lines.join("\n");
 }
@@ -1595,8 +1595,8 @@ window.calcCharts = function () {
     const syn = findAspects(ca.planetList, cb.planetList, false);
     const items = syn.length
       ? syn.map(x => `<li>依頼者の${x.a} ${x.aspect.symbol} お相手の${x.b}（${x.aspect.name}、オーブ ${x.orb.toFixed(2)}°）</li>`).join("")
-      : "<li>オーブ1°以内のメジャーアスペクトはありません</li>";
-    html += `<h3>シナストリー（メジャー5種・オーブ1°以内）</h3>
+      : "<li>オーブ3°以内のメジャーアスペクトはありません</li>";
+    html += `<h3>シナストリー（メジャー5種・オーブ3°以内）</h3>
       <div class="wheelWrap">${wheelSvg({ asc: ca.cusps[1], cusps: ca.cusps, planets: ca.planetList, aspects: [], outerPlanets: cb.planetList, outerAspects: syn })}</div>
       <p class="note" style="text-align:center">内側＝依頼者（ハウスも依頼者のもの）／外側の青い天体＝お相手。${ASPECT_LEGEND}</p>
       <ul class="compact">${items}</ul>`;
