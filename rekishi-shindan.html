@@ -147,9 +147,8 @@
       .runner .rank-label { letter-spacing: 0.2em; }
       .runner-name { font-size: 24px; margin: 0; }
       .runner .score b { font-size: 24px; }
-      .match-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-      .match-chips .chip { font-size: 13px; padding: 3px 10px; }
-      .match-chips .chip.rare-chip { background: var(--rare-bg); color: var(--vermillion); font-weight: 700; }
+      .copy-row { text-align: center; margin: 0 0 18px; }
+      .copy-status { color: var(--gold); font-size: 14px; font-weight: 700; margin: 8px 0 0; min-height: 1.4em; }
       details.card summary { cursor: pointer; font-weight: 700; min-height: 36px; display: flex; align-items: center; }
       details.card ul { margin: 10px 0 4px; padding-left: 1.3em; font-size: 14.5px; }
       details.card li { margin-bottom: 4px; }
@@ -323,27 +322,14 @@
       </section>
 
       <div id="result" aria-live="polite">
-        <section class="card">
-          <h2>あなたの星回り</h2>
-          <div class="chips" id="my-chart"></div>
-        </section>
         <section class="card winner" id="winner"></section>
+        <div class="copy-row">
+          <button class="ghost" id="copy-result" type="button">結果をコピー</button>
+          <p class="copy-status" id="copy-status" role="status" aria-live="polite"></p>
+        </div>
         <div class="runners" id="runners"></div>
       </div>
 
-      <details class="card">
-        <summary>配点のルール</summary>
-        <ul>
-          <li><b>日柱</b>が一致：40点（天干だけ一致12点／地支だけ一致8点）</li>
-          <li><b>本命星</b>が一致：25点</li>
-          <li><b>星座</b>が一致：10点</li>
-          <li><b>月柱</b>が一致：8点（地支だけ一致4点）</li>
-          <li><b>月命星</b>が一致：5点</li>
-          <li><b>年柱</b>が一致：5点</li>
-          <li>織田信長・豊臣秀吉・徳川家康・坂本龍馬・西郷隆盛・渋沢栄一・夏目漱石・手塚治虫・美空ひばり・昭和天皇は<b>レア枠</b>として−12点。強く一致したときだけ現れます。</li>
-        </ul>
-        <p style="font-size:13.5px;color:var(--sub);margin:8px 0 0;">満点は93点です。立春・節入りは近似日（立春＝2月4日など）で切り替えて計算しています。境界日に生まれた方は、結果が少しずれることがあります。</p>
-      </details>
       </div>
 
       <div id="panel-compat" role="tabpanel" aria-labelledby="tab-compat" hidden>
@@ -589,25 +575,11 @@
       function esc(s) {
         return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
       }
-      function breakdownTable(r) {
-        var rows = r.parts.map(function (part) {
-          var hit = part.pts > 0;
-          var mark = hit ? '<span class="hit-mark">◎</span> ' : "";
-          var ptsText = part.pts > 0 ? "+" + part.pts : String(part.pts);
-          return "<tr class=\"" + (hit ? "hit" : "miss") + "\"><th>" + part.label + "</th>" +
-            "<td>" + mark + esc(part.note) + "（あなた " + esc(part.mine) + " ／ " + esc(r.person[0]) + " " + esc(part.theirs) + "）</td>" +
-            "<td class=\"pts\">" + ptsText + "点</td></tr>";
-        }).join("");
-        return '<table class="breakdown"><tbody>' + rows + "</tbody></table>";
+      // 内部の満点93点を、表示だけ100点満点に換算する（配点・順位付けは変えない）
+      function displayScore(total) {
+        return Math.round(total / 93 * 100);
       }
-      function matchChips(r) {
-        var chips = r.parts.filter(function (part) { return part.pts !== 0; }).map(function (part) {
-          var cls = part.label === "レア枠" ? "chip rare-chip" : "chip";
-          var ptsText = part.pts > 0 ? "+" + part.pts : String(part.pts);
-          return '<span class="' + cls + '">' + part.label + " " + ptsText + "点</span>";
-        }).join("");
-        return chips || '<span class="chip">一致なし</span>';
-      }
+      var lastResultText = "";
 
       function diagnose(year, month, day) {
         var me = chartOf(year, month, day);
@@ -619,36 +591,32 @@
           return b.total - a.total || b.dayPts - a.dayPts || b.honPts - a.honPts || b.zodPts - a.zodPts || a.index - b.index;
         });
 
-        document.getElementById("my-chart").innerHTML =
-          '<span class="chip"><span>星座</span><b>' + me.zodiac + "</b></span>" +
-          '<span class="chip"><span>本命星</span><b>' + me.honmei + "</b></span>" +
-          '<span class="chip"><span>月命星</span><b>' + me.getsumei + "</b></span>" +
-          '<span class="chip"><span>年柱</span><b>' + me.yearPillar + "</b></span>" +
-          '<span class="chip"><span>月柱</span><b>' + me.monthPillar + "</b></span>" +
-          '<span class="chip"><span>日柱</span><b>' + me.dayPillar + "</b></span>";
 
         var w = ranked[0];
-        var tie = ranked.length > 1 && ranked[1].total === w.total;
         document.getElementById("winner").innerHTML =
           (w.person[9] ? '<div><span class="rare-badge">レアタイプ</span></div>' : "") +
           '<p class="rank-label">第 1 位</p>' +
           '<h2 class="winner-name serif">' + esc(w.person[0]) + "</h2>" +
           '<p class="winner-type">あなたは<b>' + esc(w.person[0]) + "タイプ</b>！</p>" +
-          '<p class="score">一致度 <b>' + w.total + "</b> 点 ／ 93点</p>" +
-          '<p class="meta">' + esc(w.person[1]) + " ・ " + esc(w.person[2]) + "生まれ</p>" +
-          (tie ? '<p class="tie-note">2位と同点です。日柱・本命星・星座の一致を優先して1位にしています。</p>' : "") +
-          breakdownTable(w);
+          '<p class="score">一致度 <b>' + displayScore(w.total) + "</b> 点 ／ 100点</p>" +
+          '<p class="meta">' + esc(w.person[1]) + "</p>";
 
         document.getElementById("runners").innerHTML = ranked.slice(1, 3).map(function (r, i) {
           return '<section class="card runner">' +
             (r.person[9] ? '<div><span class="rare-badge">レアタイプ</span></div>' : "") +
             '<p class="rank-label">第 ' + (i + 2) + " 位</p>" +
             '<h3 class="runner-name serif">' + esc(r.person[0]) + "タイプ</h3>" +
-            '<p class="score">一致度 <b>' + r.total + "</b> 点 ／ 93点</p>" +
-            '<p class="meta">' + esc(r.person[1]) + " ・ " + esc(r.person[2]) + "生まれ</p>" +
-            '<div class="match-chips">' + matchChips(r) + "</div>" +
+            '<p class="score">一致度 <b>' + displayScore(r.total) + "</b> 点 ／ 100点</p>" +
+            '<p class="meta">' + esc(r.person[1]) + "</p>" +
             "</section>";
         }).join("");
+
+        lastResultText =
+          "🐣歴史人物タイプ診断\n" +
+          "私は「" + w.person[0] + "タイプ」でした（一致度" + displayScore(w.total) + "点／100点）\n" +
+          "2位：" + ranked[1].person[0] + "タイプ　3位：" + ranked[2].person[0] + "タイプ\n" +
+          "#歴史をヒヨコが占うとこうなる";
+        document.getElementById("copy-status").textContent = "";
 
         var result = document.getElementById("result");
         result.classList.remove("show");
@@ -656,6 +624,31 @@
         result.classList.add("show");
         result.scrollIntoView({ behavior: "smooth", block: "start" });
       }
+
+      document.getElementById("copy-result").addEventListener("click", function () {
+        var status = document.getElementById("copy-status");
+        function done() { status.textContent = "コピーしました！"; }
+        function fail() { status.textContent = "コピーできませんでした。もう一度お試しください。"; }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(lastResultText).then(done, function () { fallbackCopy(); });
+        } else {
+          fallbackCopy();
+        }
+        function fallbackCopy() {
+          var ta = document.createElement("textarea");
+          ta.value = lastResultText;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            if (document.execCommand("copy")) done(); else fail();
+          } catch (e) {
+            fail();
+          }
+          document.body.removeChild(ta);
+        }
+      });
 
       var monthSel = document.getElementById("month");
       var daySel = document.getElementById("day");
